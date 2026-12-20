@@ -104,9 +104,13 @@
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/screenshots/ipad/05-series-tab.jpg" alt="iPad TV Series Hub" width="76%" /><br />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/ipad/05-series-tab.jpg" alt="iPad TV Series Hub" width="100%" /><br />
       <sub><b>TV Series Hub</b> — Dedicated TV catalog featuring <i>Top 10 TV Series Today</i>, Indonesian series, and <i>Critically Acclaimed Series</i> with built-in Season &amp; Episode selection.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/ipad/06-anime-category.jpg" alt="iPad Dedicated Anime Category" width="100%" /><br />
+      <sub><b>Dedicated Anime Category (v1.10)</b> — Curated Japanese Anime catalog (<code>with_genres=16</code> &amp; <code>ja</code>) with infinite grid browsing, unified snow-sparkle <code>WATCHLY</code> header, and Match % / star ratings.</sub>
     </td>
   </tr>
 </table>

@@ -27,6 +27,16 @@ A dedicated **iPad-only SwiftUI** cinema streaming app (`TARGETED_DEVICE_FAMILY 
       <sub><b>Movies Hub &amp; Genre Rail</b></sub>
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../docs/screenshots/ipad/05-series-tab.jpg" alt="WatchLy iPad TV Series Hub" width="100%" /><br />
+      <sub><b>TV Series Hub &amp; Top 10 Series</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../docs/screenshots/ipad/06-anime-category.jpg" alt="WatchLy iPad Anime Category" width="100%" /><br />
+      <sub><b>Dedicated Anime Category (v1.10)</b></sub>
+    </td>
+  </tr>
 </table>
 
 ## Highlights
