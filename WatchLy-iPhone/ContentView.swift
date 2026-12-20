@@ -290,7 +290,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             HStack(spacing: isCompact ? 12 : 28) {
                 Button(action: onTapLogo) {
-                    WatchLyBrandLockup(iconSize: isCompact ? 30 : 35, fontSize: isCompact ? 19 : 22)
+                    WatchLyBrandLockup(iconSize: isCompact ? 28 : 32, fontSize: isCompact ? 15.5 : 17.5)
                 }
                 .buttonStyle(.plain)
 

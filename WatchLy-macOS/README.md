@@ -1,6 +1,6 @@
 # WatchLy — Mac Edition
 
-A **true native macOS SwiftUI + AppKit** cinema streaming application (`platform: macOS`, Bundle ID `app.watchly.macos`, Apple Silicon `arm64`, version `1.00`) crafted for Mac desktops — featuring **Apple Liquid Glass** navigation (macOS 26+), a symmetrical `52pt` smoky title bar, animated snow-sparkle & shimmering `WATCHLY` branding, frosted `4K` hover cards, pixel-exact carousel arrows, native Menu Bar shortcuts, and a full-window `WKWebView` video player.
+A **true native macOS SwiftUI + AppKit** cinema streaming application (`platform: macOS`, Bundle ID `app.watchly.macos`, Apple Silicon `arm64`, version `1.10`) crafted for Mac desktops — featuring **Apple Liquid Glass** navigation (macOS 26+), a symmetrical `52pt` smoky title bar, animated snow-sparkle & shimmering `WATCHLY` branding, frosted `4K` hover cards, pixel-exact carousel arrows, native Menu Bar shortcuts, and a full-window `WKWebView` video player.
 
 > See the [root README](../README.md) for the full tri-platform overview (macOS, iPadOS & iOS) and architecture diagram.
 
@@ -46,7 +46,7 @@ A **true native macOS SwiftUI + AppKit** cinema streaming application (`platform
   - `⌘,` — Open WatchLy Settings
   - `⌘R` — Refresh TMDB catalog
   - `Esc` — Exit Full Screen or close Search, Title Detail, Settings, or Video Player
-- **Custom About Window**: Studio-styled **About WatchLy** window (`WatchLy for macOS version 1.00`) accessible via **WatchLy → About WatchLy**.
+- **Custom About Window**: Studio-styled **About WatchLy** window (`WatchLy for macOS version 1.10`) accessible via **WatchLy → About WatchLy**.
 - **Full-Window Native `WKWebView` Player**: Detaches `NSToolbar` on Full Screen for zero grey top bars, bridges HTML5 fullscreen APIs directly to **Native macOS Window Full Screen** so Subtitle/CC/Audio/Quality menus never exit fullscreen, blocks hidden ad popups via `WKUIDelegate`, supports `.srt`/`.vtt` file picking, and includes a 3-mirror server switcher + manual reload.
 
 ## Build & Run in Xcode
@@ -56,7 +56,7 @@ A **true native macOS SwiftUI + AppKit** cinema streaming application (`platform
 3. Under **Signing & Capabilities**, select your Apple Developer Team.
 4. Press **Run (`⌘R`)**, then paste your free [TMDB API Read Access Token (v4)](https://www.themoviedb.org/settings/api) on the onboarding screen.
 
-Or download **`WatchLy-macOS.dmg`** directly from [**GitHub Releases**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) and drag `WatchLy.app` into `Applications`.
+Or download **`WatchLy-macOS.dmg`** directly from [**GitHub Releases**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.1.0) and drag `WatchLy.app` into `Applications`.
 
 To regenerate `WatchLymacOS.xcodeproj` after editing `project.yml`:
 

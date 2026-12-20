@@ -41,48 +41,191 @@ enum WatchLyTheme {
     }
 }
 
-// MARK: - Brand Lockup (Logo + WatchLy Wordmark)
+// MARK: - Brand Lockup (Logo + Snow-Sparkle Aura + Shimmering WatchLy Wordmark)
 
 struct WatchLyBrandLockup: View {
     var iconSize: CGFloat = 34
-    var fontSize: CGFloat = 21
+    var fontSize: CGFloat = 18
+    var showIcon: Bool = true
     var showWordmark: Bool = true
     var showGlow: Bool = false
+    var showSnowSparkles: Bool = true
+    var showTextShimmer: Bool = true
+
+    @State private var shimmerPhase: CGFloat = -1.2
 
     var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                if showGlow {
-                    Circle()
-                        .fill(WatchLyTheme.brandGradient)
-                        .frame(width: iconSize * 1.15, height: iconSize * 1.15)
-                        .blur(radius: 16)
-                        .opacity(0.45)
+        HStack(spacing: showIcon && showWordmark ? max(10, iconSize * 0.34) : 0) {
+            if showIcon && iconSize > 0 {
+                ZStack {
+                    if showGlow || showSnowSparkles {
+                        Circle()
+                            .fill(WatchLyTheme.brandGradient)
+                            .frame(width: iconSize * 1.25, height: iconSize * 1.25)
+                            .blur(radius: showGlow ? 18 : 11)
+                            .opacity(showGlow ? 0.48 : 0.32)
+                    }
+
+                    Image("WatchLyLogo")
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: iconSize, height: iconSize)
+                        .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.23, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: iconSize * 0.23, style: .continuous)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [.white.opacity(0.32), .white.opacity(0.10)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 0.9
+                                )
+                        )
+                        .shadow(color: .black.opacity(0.50), radius: 6, y: 3)
+
+                    if showSnowSparkles {
+                        WatchLyLogoSnowSparkles(iconSize: iconSize)
+                            .frame(width: iconSize * 1.72, height: iconSize * 1.62)
+                            .allowsHitTesting(false)
+                    }
                 }
-                Image("WatchLyLogo")
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: iconSize, height: iconSize)
-                    .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.23, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: iconSize * 0.23, style: .continuous)
-                            .stroke(.white.opacity(0.16), lineWidth: 0.8)
-                    )
-                    .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
+                .frame(width: iconSize, height: iconSize)
             }
 
             if showWordmark {
-                HStack(spacing: 0) {
-                    Text("Watch")
-                        .font(.system(size: fontSize, weight: .bold, design: .default))
-                        .foregroundStyle(.white)
-                    Text("Ly")
-                        .font(.system(size: fontSize, weight: .bold, design: .default))
-                        .foregroundStyle(WatchLyTheme.brandGradient)
+                shimmeringWordmark
+            }
+        }
+    }
+
+    private var baseWordmark: some View {
+        Text("WATCHLY")
+            .font(.system(size: fontSize, weight: .heavy, design: .rounded))
+            .tracking(fontSize * 0.14)
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.45, green: 0.80, blue: 1.0),
+                        Color(red: 0.78, green: 0.44, blue: 0.98),
+                        Color(red: 1.0, green: 0.48, blue: 0.56),
+                        Color(red: 1.0, green: 0.68, blue: 0.40)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+    }
+
+    @ViewBuilder
+    private var shimmeringWordmark: some View {
+        if showTextShimmer {
+            baseWordmark
+                .overlay {
+                    GeometryReader { geo in
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.0),
+                                .init(color: .white.opacity(0.25), location: 0.36),
+                                .init(color: .white.opacity(0.95), location: 0.50),
+                                .init(color: .white.opacity(0.25), location: 0.64),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        .frame(width: geo.size.width * 0.42)
+                        .offset(x: shimmerPhase * geo.size.width)
+                    }
+                    .mask(baseWordmark)
+                    .allowsHitTesting(false)
                 }
-                .tracking(-0.4)
+                .shadow(color: Color(red: 0.76, green: 0.36, blue: 0.96).opacity(0.32), radius: 8, y: 1)
+                .shadow(color: .black.opacity(0.55), radius: 5, y: 2)
+                .onAppear {
+                    shimmerPhase = -0.65
+                    withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: false).delay(0.4)) {
+                        shimmerPhase = 1.45
+                    }
+                }
+        } else {
+            baseWordmark
                 .shadow(color: .black.opacity(0.55), radius: 6, y: 2)
+        }
+    }
+}
+
+private struct WatchLyLogoSnowSparkles: View {
+    let iconSize: CGFloat
+
+    private struct Particle {
+        let baseX: Double
+        let baseY: Double
+        let size: Double
+        let speed: Double
+        let phase: Double
+        let kind: Int
+    }
+
+    private let particles: [Particle] = [
+        Particle(baseX: -0.34, baseY: -0.36, size: 1.00, speed: 0.85, phase: 0.0, kind: 1),
+        Particle(baseX: -0.22, baseY: -0.40, size: 0.68, speed: 1.15, phase: 1.4, kind: 0),
+        Particle(baseX:  0.26, baseY: -0.24, size: 1.25, speed: 0.75, phase: 2.1, kind: 2),
+        Particle(baseX:  0.34, baseY: -0.14, size: 0.72, speed: 1.05, phase: 3.3, kind: 0),
+        Particle(baseX:  0.22, baseY:  0.28, size: 0.95, speed: 0.90, phase: 0.9, kind: 0),
+        Particle(baseX:  0.38, baseY:  0.32, size: 0.88, speed: 0.70, phase: 4.2, kind: 1),
+        Particle(baseX: -0.18, baseY:  0.40, size: 0.92, speed: 0.80, phase: 2.7, kind: 1),
+        Particle(baseX:  0.08, baseY: -0.34, size: 0.78, speed: 1.20, phase: 5.0, kind: 2),
+        Particle(baseX: -0.38, baseY:  0.14, size: 0.65, speed: 0.95, phase: 1.9, kind: 0)
+    ]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, size in
+                let w = size.width
+                let h = size.height
+                let unit = max(2.2, iconSize * 0.085)
+
+                for p in particles {
+                    let driftX = sin(t * p.speed + p.phase) * (w * 0.045)
+                    let driftY = cos(t * p.speed * 0.85 + p.phase) * (h * 0.055)
+                    let x = w * (0.5 + p.baseX) + driftX
+                    let y = h * (0.5 + p.baseY) + driftY
+                    let twinkle = 0.42 + 0.58 * (0.5 + 0.5 * sin(t * (p.speed * 2.1) + p.phase * 1.7))
+                    let r = unit * p.size * (0.85 + 0.25 * twinkle)
+
+                    switch p.kind {
+                    case 0:
+                        let rect = CGRect(x: x - r * 0.55, y: y - r * 0.55, width: r * 1.1, height: r * 1.1)
+                        ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(twinkle * 0.92)))
+
+                    case 1:
+                        var path = Path()
+                        path.move(to: CGPoint(x: x, y: y - r * 0.85))
+                        path.addLine(to: CGPoint(x: x + r * 0.75, y: y))
+                        path.addLine(to: CGPoint(x: x, y: y + r * 0.85))
+                        path.addLine(to: CGPoint(x: x - r * 0.75, y: y))
+                        path.closeSubpath()
+                        ctx.fill(path, with: .color(.white.opacity(twinkle * 0.95)))
+
+                    default:
+                        let outer = r * 1.35
+                        let inner = r * 0.30
+                        var star = Path()
+                        star.move(to: CGPoint(x: x, y: y - outer))
+                        star.addLine(to: CGPoint(x: x + inner, y: y - inner))
+                        star.addLine(to: CGPoint(x: x + outer, y: y))
+                        star.addLine(to: CGPoint(x: x + inner, y: y + inner))
+                        star.addLine(to: CGPoint(x: x, y: y + outer))
+                        star.addLine(to: CGPoint(x: x - inner, y: y + inner))
+                        star.addLine(to: CGPoint(x: x - outer, y: y))
+                        star.addLine(to: CGPoint(x: x - inner, y: y - inner))
+                        star.closeSubpath()
+                        ctx.fill(star, with: .color(.white.opacity(twinkle)))
+                    }
+                }
             }
         }
     }

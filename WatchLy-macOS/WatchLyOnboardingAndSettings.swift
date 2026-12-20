@@ -233,7 +233,7 @@ struct WatchLySettingsView: View {
                             Text(WatchLyTheme.editionLabel)
                                 .font(.system(size: 12.5, weight: .bold))
                                 .foregroundStyle(.white.opacity(0.90))
-                            Text("v1.00")
+                            Text("v1.10")
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(WatchLyTheme.textMuted)
                             Text("© 2026 Febrian Aulia")
@@ -485,31 +485,23 @@ struct WatchLyAboutView: View {
                 )
                 .padding(.top, 16)
 
-                // Prominent Version Pill: "WatchLy for macOS version 1.00"
-                Text("WatchLy for macOS version 1.00")
+                // Prominent Version Pill: "WatchLy for macOS version 1.10"
+                Text("WatchLy for macOS version 1.10")
                     .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.90))
+                    .foregroundStyle(.white.opacity(0.92))
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 5.5)
                     .background(WatchLyTheme.surfaceElevated.opacity(0.9), in: Capsule())
                     .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
-                    .padding(.top, 10)
+                    .padding(.top, 12)
 
-                Text("A native SwiftUI cinema experience crafted for Mac with Apple Liquid Glass.")
+                Text("A cinema streaming experience crafted for Mac.")
                     .font(.system(size: 12.5))
                     .foregroundStyle(WatchLyTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
-                    .frame(maxWidth: 300)
+                    .frame(maxWidth: 290)
                     .padding(.top, 12)
-
-                // Clean Native Tech Badges
-                HStack(spacing: 8) {
-                    aboutChip("Apple Silicon")
-                    aboutChip("SwiftUI")
-                    aboutChip("Liquid Glass")
-                }
-                .padding(.top, 16)
 
                 Spacer()
 
@@ -520,27 +512,19 @@ struct WatchLyAboutView: View {
                 VStack(spacing: 4) {
                     Text("Copyright © 2026 Febrian Aulia. All rights reserved.")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.72))
-                    Text("Powered by TMDB API · Not endorsed or certified by TMDB")
+                        .foregroundStyle(.white.opacity(0.75))
+                    Text("Powered by TMDB API and VidFast · Not endorsed or certified by TMDB")
                         .font(.system(size: 10.5))
                         .foregroundStyle(WatchLyTheme.textMuted)
+                        .multilineTextAlignment(.center)
                 }
-                .padding(.vertical, 16)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 18)
             }
         }
-        .frame(width: 400, height: 376)
+        .frame(width: 400, height: 344)
         .preferredColorScheme(.dark)
         .background(AboutWindowStyler())
-    }
-
-    private func aboutChip(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.75))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(WatchLyTheme.surface, in: Capsule())
-            .overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 0.8))
     }
 }
 

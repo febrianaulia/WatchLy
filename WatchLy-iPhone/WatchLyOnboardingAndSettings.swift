@@ -17,7 +17,7 @@ struct WatchLyOnboardingView: View {
 
                 // WatchLy Hero Logo + Tagline
                 VStack(spacing: 14) {
-                    WatchLyBrandLockup(iconSize: 64, fontSize: 32, showWordmark: true, showGlow: true)
+                    WatchLyBrandLockup(iconSize: 58, fontSize: 25, showWordmark: true, showGlow: true)
 
                     Text("Unlimited cinema,\ncrafted for iPhone.")
                         .font(.system(size: 27, weight: .bold, design: .default))
@@ -173,6 +173,7 @@ struct WatchLySettingsView: View {
     @State private var saving = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
+    @State private var aboutPresented = false
 
     var body: some View {
         NavigationStack {
@@ -181,29 +182,34 @@ struct WatchLySettingsView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        // Brand Header Card
-                        HStack(spacing: 12) {
-                            WatchLyBrandLockup(iconSize: 44, fontSize: 22, showWordmark: true, showGlow: true)
-                            Spacer(minLength: 8)
-                            VStack(alignment: .trailing, spacing: 2.5) {
-                                Text("iPhone Edition")
-                                    .font(.system(size: 12.5, weight: .bold))
-                                    .foregroundStyle(.white.opacity(0.88))
-                                Text("v1.0")
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundStyle(WatchLyTheme.textMuted)
-                                Text("© 2026 Febrian Aulia")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.55))
-                                    .padding(.top, 2)
+                        // Brand Header Card (Tap to open About WatchLy)
+                        Button {
+                            aboutPresented = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                WatchLyBrandLockup(iconSize: 38, fontSize: 16, showWordmark: true, showGlow: true)
+                                Spacer(minLength: 8)
+                                VStack(alignment: .trailing, spacing: 2.5) {
+                                    Text("iPhone Edition")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(.white.opacity(0.88))
+                                    Text("v1.10 · About ›")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(WatchLyTheme.textSecondary)
+                                    Text("© 2026 Febrian Aulia")
+                                        .font(.system(size: 10.5, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.55))
+                                        .padding(.top, 1)
+                                }
                             }
+                            .padding(16)
+                            .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(WatchLyTheme.border, lineWidth: 1)
+                            )
                         }
-                        .padding(16)
-                        .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(WatchLyTheme.border, lineWidth: 1)
-                        )
+                        .buttonStyle(CinemaCardButtonStyle())
 
                         // TMDB API Section
                         VStack(alignment: .leading, spacing: 14) {
@@ -340,6 +346,9 @@ struct WatchLySettingsView: View {
             }
             .preferredColorScheme(.dark)
             .onAppear { tokenDraft = tmdb.token }
+            .sheet(isPresented: $aboutPresented) {
+                WatchLyAboutView()
+            }
         }
         .presentationDetents([.large])
     }
@@ -361,6 +370,110 @@ struct WatchLySettingsView: View {
             statusIsError = true
             statusMessage = error.localizedDescription
         }
+    }
+}
+
+// MARK: - Studio-Grade About WatchLy Sheet (iPhone Edition)
+
+struct WatchLyAboutView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            WatchLyTheme.canvas.ignoresSafeArea()
+
+            ZStack {
+                Circle()
+                    .fill(Color(red: 0.45, green: 0.25, blue: 0.92).opacity(0.24))
+                    .frame(width: 240, height: 240)
+                    .blur(radius: 74)
+                    .offset(x: -90, y: -85)
+
+                Circle()
+                    .fill(WatchLyTheme.netflixRed.opacity(0.18))
+                    .frame(width: 210, height: 210)
+                    .blur(radius: 74)
+                    .offset(x: 95, y: 80)
+            }
+            .allowsHitTesting(false)
+
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .frame(width: 34, height: 34)
+                            .background(WatchLyTheme.surfaceElevated, in: Circle())
+                            .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
+                    }
+                    .buttonStyle(CinemaCardButtonStyle())
+                }
+                .padding(.top, 16)
+                .padding(.horizontal, 16)
+
+                Spacer()
+
+                WatchLyBrandLockup(
+                    iconSize: 80,
+                    fontSize: 26,
+                    showIcon: true,
+                    showWordmark: false,
+                    showGlow: true,
+                    showSnowSparkles: true,
+                    showTextShimmer: false
+                )
+
+                WatchLyBrandLockup(
+                    iconSize: 0,
+                    fontSize: 24,
+                    showIcon: false,
+                    showWordmark: true,
+                    showGlow: false,
+                    showSnowSparkles: false,
+                    showTextShimmer: true
+                )
+                .padding(.top, 16)
+
+                Text("WatchLy for iPhone version 1.10")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                    .background(WatchLyTheme.surfaceElevated.opacity(0.9), in: Capsule())
+                    .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                    .padding(.top, 12)
+
+                Text("A cinema streaming experience crafted for iPhone.")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(WatchLyTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 300)
+                    .padding(.top, 12)
+
+                Spacer()
+
+                Divider()
+                    .overlay(.white.opacity(0.09))
+                    .padding(.horizontal, 28)
+
+                VStack(spacing: 5) {
+                    Text("Copyright © 2026 Febrian Aulia. All rights reserved.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.78))
+                    Text("Powered by TMDB API and VidFast · Not endorsed or certified by TMDB")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(WatchLyTheme.textMuted)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 20)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .presentationDetents([.medium])
     }
 }
 

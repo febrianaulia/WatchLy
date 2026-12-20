@@ -13,7 +13,7 @@
 [![SwiftUI](https://img.shields.io/badge/UI-100%25%20SwiftUI-147EFB?style=for-the-badge)](#architecture--codebase)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-30D158?style=for-the-badge)](#engineering-highlights)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](./LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.1.0)
 
 [Overview](#overview) · [Screenshots](#screenshots) · [Features](#key-features) · [Architecture](#architecture--codebase) · [Getting Started](#getting-started) · [Install DMG / IPA](#installing-pre-built-releases) · [Troubleshooting](#troubleshooting)
 
@@ -43,7 +43,7 @@
 | **Deployment Target** | macOS 14.0+ *(Liquid Glass on 26.0+)* | iPadOS 17.0+ *(Liquid Glass on 26.0+)* | iOS 17.0+ *(Liquid Glass on 26.0+)* |
 | **Navigation Chrome** | Symmetrical 52pt smoky header + centered Liquid Glass dock + Menu Bar shortcuts | Floating Liquid Glass top bar + Categories menu | Floating Liquid Glass bottom dock + top action pills |
 | **Interaction Model** | Mouse hover frosted Play cards (`4K` gold), pixel-exact `‹`/`›` arrows, keyboard shortcuts | Touch & pointer gestures, edge scroll arrows | One-handed touch gestures, Portrait browsing / Landscape player lock |
-| **Pre-built Package** | [`WatchLy-macOS.dmg`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) | [`WatchLy-iPad.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) | [`WatchLy-iPhone.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) |
+| **Pre-built Package** | [`WatchLy-macOS.dmg`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.1.0) | [`WatchLy-iPad.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.1.0) | [`WatchLy-iPhone.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.1.0) |
 
 ---
 
@@ -153,7 +153,7 @@
 - **Symmetrical 52pt Smoky Title Bar**: Aligns macOS traffic lights, the animated **snow-sparkle & shimmering `WATCHLY`** lockup, dead-center Liquid Glass navigation capsule, and right-side `Search ⌘F` + `Settings` controls on one continuous centerline, with full window dragging across empty header areas.
 - **Frosted Hover Poster Cards & Gold `4K` Badges**: Hovering any movie or series poster smoothly elevates the card, revealing a cinema gold **`4K`** pill (`#FFCC33`), a centered frosted Play button for instant playback, and an inset frosted title/year glass card.
 - **Pixel-Exact Desktop Carousel Arrows**: Every horizontal rail (Trending Now, Top 10, Indonesian, Poster rows, Continue Watching, and Genre strips) includes left/right (`‹` / `›`) buttons powered by macOS `ScrollPosition(x:)` + `onScrollGeometryChange` so every click smoothly glides 72% of the viewport width and stays synced with Trackpad/Mouse gestures.
-- **Native Menu Bar Shortcuts & Custom About Window**: Supports `⌘F` (Search), `⌘1–⌘4` (Tabs), `⌘R` (Refresh), `⌘,` (Settings), `Esc` (Dismiss / Exit Full Screen), plus a studio-styled **About WatchLy** (`WatchLy for macOS version 1.00`) window.
+- **Native Menu Bar Shortcuts & Custom About Window**: Supports `⌘F` (Search), `⌘1–⌘4` (Tabs), `⌘R` (Refresh), `⌘,` (Settings), `Esc` (Dismiss / Exit Full Screen), plus a studio-styled **About WatchLy** (`WatchLy for macOS version 1.10`) window.
 - **Borderless Native Full Screen Video Player**: Detaches `NSToolbar` automatically when entering Full Screen (eliminating top grey chrome), bridges HTML5 fullscreen APIs directly to **Native macOS Window Full Screen** so clicking **Subtitle / CC / Audio / Quality** menus never exits fullscreen, and blocks hidden ad popups via `WKUIDelegate`.
 
 ### Smart Discovery, Continue Watching & Title Detail
@@ -301,7 +301,7 @@ cd ../WatchLy-iPhone && xcodegen generate
 
 ## Installing Pre-Built Releases
 
-Signed binaries are published separately from the source tree under [**GitHub Releases (`v1.0.0`)**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0):
+Signed binaries are published separately from the source tree under [**GitHub Releases (`v1.1.0`)**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.1.0):
 
 | Asset | Platform | How to Install |
 | :--- | :--- | :--- |
