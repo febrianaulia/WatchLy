@@ -6,7 +6,7 @@ Repository ini berisi **dua proyek terpisah (non-universal)** yang masing-masing
 
 | Folder | Target | Device Family | Bundle ID |
 | --- | --- | --- | --- |
-| [`WatchLy-iPad/`](./WatchLy-iPad) | iPad Edition | iPad only (`TARGETED_DEVICE_FAMILY = 2`) | `app.vidfast.ipad` |
+| [`WatchLy-iPad/`](./WatchLy-iPad) | iPad Edition | iPad only (`TARGETED_DEVICE_FAMILY = 2`) | `app.watchly.ipad` |
 | [`WatchLy-iPhone/`](./WatchLy-iPhone) | iPhone Edition | iPhone only (`TARGETED_DEVICE_FAMILY = 1`) | `app.watchly.iphone` |
 
 ## Fitur Utama
@@ -21,7 +21,7 @@ Repository ini berisi **dua proyek terpisah (non-universal)** yang masing-masing
 ## Cara Menjalankan di Xcode
 
 1. Buka salah satu proyek di Xcode:
-   - iPad: `WatchLy-iPad/VidfastiPad.xcodeproj`
+   - iPad: `WatchLy-iPad/WatchLyiPad.xcodeproj`
    - iPhone: `WatchLy-iPhone/WatchLyiPhone.xcodeproj`
 2. Pilih perangkat atau Simulator yang sesuai di toolbar atas Xcode.
 3. Di tab **Signing & Capabilities**, pilih Apple Developer Team Anda.

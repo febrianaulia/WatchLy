@@ -4,7 +4,7 @@ Proyek SwiftUI khusus iPad (non-universal, `TARGETED_DEVICE_FAMILY = 2`) bergaya
 
 ## Memasang ke iPad
 
-1. Buka `VidfastiPad.xcodeproj` dengan Xcode di Mac.
+1. Buka `WatchLyiPad.xcodeproj` dengan Xcode di Mac.
 2. Sambungkan iPad ke Mac dan pilih perangkat tersebut di daftar perangkat Xcode.
 3. Di **Signing & Capabilities**, pastikan Apple Account/Team Anda sudah terpilih.
 4. Tekan **Run (`⌘R`)**, atau pasang menggunakan file `WatchLy-iPad.ipa` dari GitHub Releases.

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct VidfastiPadApp: App {
+struct WatchLyiPadApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

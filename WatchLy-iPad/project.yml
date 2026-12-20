@@ -1,10 +1,10 @@
-name: VidfastiPad
+name: WatchLyiPad
 options:
-  bundleIdPrefix: app.vidfast
+  bundleIdPrefix: app.watchly
   deploymentTarget:
     iOS: "17.0"
 targets:
-  VidfastiPad:
+  WatchLyiPad:
     type: application
     platform: iOS
     info:
@@ -21,7 +21,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
     sources:
-      - path: VidfastiPadApp.swift
+      - path: WatchLyiPadApp.swift
       - path: ContentView.swift
       - path: TMDBService.swift
       - path: WatchLyTheme.swift
@@ -35,7 +35,7 @@ targets:
     settings:
       base:
         DEVELOPMENT_TEAM: J7HXJNQ74W
-        PRODUCT_BUNDLE_IDENTIFIER: app.vidfast.ipad
+        PRODUCT_BUNDLE_IDENTIFIER: app.watchly.ipad
         PRODUCT_NAME: WatchLy
         INFOPLIST_KEY_CFBundleDisplayName: WatchLy
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
