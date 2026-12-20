@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode
+build/
+DerivedData/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.xcuserstate
+*.xcscmblueprint
+*.xcarchive
+
+# Packages & Exports (uploaded via GitHub Releases instead)
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# SwiftPM / CocoaPods
+.build/
+.swiftpm/
+Pods/

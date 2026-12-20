@@ -1,0 +1,345 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0915946E8DC61F96B9DDAF2A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3215DD41F048E9AF3A193361 /* ContentView.swift */; };
+		097AB17273E28FE2DE66C683 /* WatchLyiPhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F0B8B2A168D78C5B7108659 /* WatchLyiPhoneApp.swift */; };
+		2E341DC75E835F34B88BF979 /* WatchLyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99F5D97E38E81ED26A29E836 /* WatchLyDetailView.swift */; };
+		449429735C8407701499EC7D /* WatchLyOnboardingAndSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C8A80C8B8DA4E6DEA1DCB82 /* WatchLyOnboardingAndSettings.swift */; };
+		6423240FC72BBFC06B79DEF9 /* WatchLyTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2670FB6950D39E1F2B8AA8F0 /* WatchLyTheme.swift */; };
+		7EDED1A9D1437D3AE02BCD0E /* WatchLyHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4EDD17AA183F23A8E37E9C9 /* WatchLyHeroView.swift */; };
+		859C6FFC2200D5ACA848FA85 /* WatchLyRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454115674464CDFE117E0000 /* WatchLyRows.swift */; };
+		8867F64D924CCF44889601A7 /* TMDBService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8712270306A57B35F39EA3E9 /* TMDBService.swift */; };
+		982F420E7D3CA398433057E3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1F70ED1CDE2F381713F955BC /* Assets.xcassets */; };
+		9A1AB8C59FE7614DB964D645 /* WatchLySearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E45A844B7E76B6DD064146 /* WatchLySearchView.swift */; };
+		F53F31E69E865C4614D810B0 /* WatchLyPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDFE48FC57AD4B68DBAF423 /* WatchLyPlayerView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1F70ED1CDE2F381713F955BC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		2670FB6950D39E1F2B8AA8F0 /* WatchLyTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyTheme.swift; sourceTree = "<group>"; };
+		3215DD41F048E9AF3A193361 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		454115674464CDFE117E0000 /* WatchLyRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyRows.swift; sourceTree = "<group>"; };
+		7E989ED8F9F482E681BD95F7 /* WatchLyiPhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WatchLyiPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8712270306A57B35F39EA3E9 /* TMDBService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBService.swift; sourceTree = "<group>"; };
+		99F5D97E38E81ED26A29E836 /* WatchLyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyDetailView.swift; sourceTree = "<group>"; };
+		9C8A80C8B8DA4E6DEA1DCB82 /* WatchLyOnboardingAndSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyOnboardingAndSettings.swift; sourceTree = "<group>"; };
+		9F0B8B2A168D78C5B7108659 /* WatchLyiPhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyiPhoneApp.swift; sourceTree = "<group>"; };
+		E3E45A844B7E76B6DD064146 /* WatchLySearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLySearchView.swift; sourceTree = "<group>"; };
+		E4EDD17AA183F23A8E37E9C9 /* WatchLyHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyHeroView.swift; sourceTree = "<group>"; };
+		EFDFE48FC57AD4B68DBAF423 /* WatchLyPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyPlayerView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		091B9AB2515D4A8B0FAA2F28 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7E989ED8F9F482E681BD95F7 /* WatchLyiPhone.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E18535CFABFFD6F285C16908 = {
+			isa = PBXGroup;
+			children = (
+				1F70ED1CDE2F381713F955BC /* Assets.xcassets */,
+				3215DD41F048E9AF3A193361 /* ContentView.swift */,
+				8712270306A57B35F39EA3E9 /* TMDBService.swift */,
+				99F5D97E38E81ED26A29E836 /* WatchLyDetailView.swift */,
+				E4EDD17AA183F23A8E37E9C9 /* WatchLyHeroView.swift */,
+				9F0B8B2A168D78C5B7108659 /* WatchLyiPhoneApp.swift */,
+				9C8A80C8B8DA4E6DEA1DCB82 /* WatchLyOnboardingAndSettings.swift */,
+				EFDFE48FC57AD4B68DBAF423 /* WatchLyPlayerView.swift */,
+				454115674464CDFE117E0000 /* WatchLyRows.swift */,
+				E3E45A844B7E76B6DD064146 /* WatchLySearchView.swift */,
+				2670FB6950D39E1F2B8AA8F0 /* WatchLyTheme.swift */,
+				091B9AB2515D4A8B0FAA2F28 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		17CC972667D2D07874A9C8BA /* WatchLyiPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6B52A8E029BD622F866A4E57 /* Build configuration list for PBXNativeTarget "WatchLyiPhone" */;
+			buildPhases = (
+				BE0C86B2C13E6EE970D334CA /* Sources */,
+				A1991C038D6B633AA09B6F39 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WatchLyiPhone;
+			packageProductDependencies = (
+			);
+			productName = WatchLyiPhone;
+			productReference = 7E989ED8F9F482E681BD95F7 /* WatchLyiPhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EFF68F41376AD5C8B8B93A5C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					17CC972667D2D07874A9C8BA = {
+						DevelopmentTeam = J7HXJNQ74W;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 04BA43A46D01088C14EC2CB5 /* Build configuration list for PBXProject "WatchLyiPhone" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E18535CFABFFD6F285C16908;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 091B9AB2515D4A8B0FAA2F28 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				17CC972667D2D07874A9C8BA /* WatchLyiPhone */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1991C038D6B633AA09B6F39 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				982F420E7D3CA398433057E3 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BE0C86B2C13E6EE970D334CA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0915946E8DC61F96B9DDAF2A /* ContentView.swift in Sources */,
+				8867F64D924CCF44889601A7 /* TMDBService.swift in Sources */,
+				2E341DC75E835F34B88BF979 /* WatchLyDetailView.swift in Sources */,
+				7EDED1A9D1437D3AE02BCD0E /* WatchLyHeroView.swift in Sources */,
+				449429735C8407701499EC7D /* WatchLyOnboardingAndSettings.swift in Sources */,
+				F53F31E69E865C4614D810B0 /* WatchLyPlayerView.swift in Sources */,
+				859C6FFC2200D5ACA848FA85 /* WatchLyRows.swift in Sources */,
+				9A1AB8C59FE7614DB964D645 /* WatchLySearchView.swift in Sources */,
+				6423240FC72BBFC06B79DEF9 /* WatchLyTheme.swift in Sources */,
+				097AB17273E28FE2DE66C683 /* WatchLyiPhoneApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1EEC11FE42EB330EBDAD2300 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		2FDE29BA66FCFC7AFBB766B5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		832D70B29E56410E3A0E8A38 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J7HXJNQ74W;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchLy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.watchly.iphone;
+				PRODUCT_NAME = WatchLy;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B1D2A8F839B20F3FB1D9467E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J7HXJNQ74W;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchLy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.watchly.iphone;
+				PRODUCT_NAME = WatchLy;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		04BA43A46D01088C14EC2CB5 /* Build configuration list for PBXProject "WatchLyiPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2FDE29BA66FCFC7AFBB766B5 /* Debug */,
+				1EEC11FE42EB330EBDAD2300 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6B52A8E029BD622F866A4E57 /* Build configuration list for PBXNativeTarget "WatchLyiPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				832D70B29E56410E3A0E8A38 /* Debug */,
+				B1D2A8F839B20F3FB1D9467E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EFF68F41376AD5C8B8B93A5C /* Project object */;
+}

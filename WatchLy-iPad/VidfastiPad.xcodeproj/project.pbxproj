@@ -1,0 +1,345 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		09CD171F15478F7CE592E23E /* WatchLyHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BB49B71A525968F0AD519B5 /* WatchLyHeroView.swift */; };
+		2164411A1DEC24B5A0473872 /* WatchLyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 118C887C6C4CF2B3DDF6E108 /* WatchLyDetailView.swift */; };
+		325A616A8494294CDC12B78B /* VidfastiPadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A851919EE886F7B0987C3F1E /* VidfastiPadApp.swift */; };
+		39F630DE6CC7263A479C9DA7 /* WatchLyPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3FB08B106CFF31326B8338A /* WatchLyPlayerView.swift */; };
+		4D23DB7AE08CCED0E365D661 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04D7D39C49A1043313DB84B7 /* Assets.xcassets */; };
+		A72A390F13245587B0E2E504 /* WatchLyOnboardingAndSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4890B80803AF6AC225B31B5 /* WatchLyOnboardingAndSettings.swift */; };
+		AEBE710283B8A7FF268D832D /* WatchLyRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF9B827F6D507E13E142C543 /* WatchLyRows.swift */; };
+		B46DE245447B19562DE456A3 /* WatchLyTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5182D9904A36082255F565B /* WatchLyTheme.swift */; };
+		B66A178BA9E83BB39FC126FF /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32E2B3139564212D75FE6FB /* ContentView.swift */; };
+		BF926BAB733460B81D38F8C0 /* WatchLySearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CE0569F24FC81E58813DB41 /* WatchLySearchView.swift */; };
+		E612084EADBD7F12D0D2676A /* TMDBService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E0973F3DD7ABD3E360A4E0 /* TMDBService.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		04D7D39C49A1043313DB84B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		118C887C6C4CF2B3DDF6E108 /* WatchLyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyDetailView.swift; sourceTree = "<group>"; };
+		2BB49B71A525968F0AD519B5 /* WatchLyHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyHeroView.swift; sourceTree = "<group>"; };
+		661F0770607DDBE7A8D54246 /* VidfastiPad.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VidfastiPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6CE0569F24FC81E58813DB41 /* WatchLySearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLySearchView.swift; sourceTree = "<group>"; };
+		99E0973F3DD7ABD3E360A4E0 /* TMDBService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBService.swift; sourceTree = "<group>"; };
+		A32E2B3139564212D75FE6FB /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		A4890B80803AF6AC225B31B5 /* WatchLyOnboardingAndSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyOnboardingAndSettings.swift; sourceTree = "<group>"; };
+		A851919EE886F7B0987C3F1E /* VidfastiPadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VidfastiPadApp.swift; sourceTree = "<group>"; };
+		BF9B827F6D507E13E142C543 /* WatchLyRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyRows.swift; sourceTree = "<group>"; };
+		D3FB08B106CFF31326B8338A /* WatchLyPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyPlayerView.swift; sourceTree = "<group>"; };
+		F5182D9904A36082255F565B /* WatchLyTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyTheme.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		11FD82C23E6BC9722BA95B00 = {
+			isa = PBXGroup;
+			children = (
+				04D7D39C49A1043313DB84B7 /* Assets.xcassets */,
+				A32E2B3139564212D75FE6FB /* ContentView.swift */,
+				99E0973F3DD7ABD3E360A4E0 /* TMDBService.swift */,
+				A851919EE886F7B0987C3F1E /* VidfastiPadApp.swift */,
+				118C887C6C4CF2B3DDF6E108 /* WatchLyDetailView.swift */,
+				2BB49B71A525968F0AD519B5 /* WatchLyHeroView.swift */,
+				A4890B80803AF6AC225B31B5 /* WatchLyOnboardingAndSettings.swift */,
+				D3FB08B106CFF31326B8338A /* WatchLyPlayerView.swift */,
+				BF9B827F6D507E13E142C543 /* WatchLyRows.swift */,
+				6CE0569F24FC81E58813DB41 /* WatchLySearchView.swift */,
+				F5182D9904A36082255F565B /* WatchLyTheme.swift */,
+				5AA2DD6FE3AC737DD3B9250D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5AA2DD6FE3AC737DD3B9250D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				661F0770607DDBE7A8D54246 /* VidfastiPad.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D946F6CA22B51F7C857A3BE8 /* VidfastiPad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D5257E9729C10D50FF2BBE88 /* Build configuration list for PBXNativeTarget "VidfastiPad" */;
+			buildPhases = (
+				C2ED1CF79DA85F151CEEFAD1 /* Sources */,
+				47AA185084A8FDA74E8EC88B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VidfastiPad;
+			packageProductDependencies = (
+			);
+			productName = VidfastiPad;
+			productReference = 661F0770607DDBE7A8D54246 /* VidfastiPad.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A426B929C0EDF90D640491D8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					D946F6CA22B51F7C857A3BE8 = {
+						DevelopmentTeam = J7HXJNQ74W;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 663D737336CC1AAA74B771FC /* Build configuration list for PBXProject "VidfastiPad" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 11FD82C23E6BC9722BA95B00;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5AA2DD6FE3AC737DD3B9250D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D946F6CA22B51F7C857A3BE8 /* VidfastiPad */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		47AA185084A8FDA74E8EC88B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4D23DB7AE08CCED0E365D661 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C2ED1CF79DA85F151CEEFAD1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B66A178BA9E83BB39FC126FF /* ContentView.swift in Sources */,
+				E612084EADBD7F12D0D2676A /* TMDBService.swift in Sources */,
+				325A616A8494294CDC12B78B /* VidfastiPadApp.swift in Sources */,
+				2164411A1DEC24B5A0473872 /* WatchLyDetailView.swift in Sources */,
+				09CD171F15478F7CE592E23E /* WatchLyHeroView.swift in Sources */,
+				A72A390F13245587B0E2E504 /* WatchLyOnboardingAndSettings.swift in Sources */,
+				39F630DE6CC7263A479C9DA7 /* WatchLyPlayerView.swift in Sources */,
+				AEBE710283B8A7FF268D832D /* WatchLyRows.swift in Sources */,
+				BF926BAB733460B81D38F8C0 /* WatchLySearchView.swift in Sources */,
+				B46DE245447B19562DE456A3 /* WatchLyTheme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		31006C13796D0C9452A3EADC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J7HXJNQ74W;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchLy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.vidfast.ipad;
+				PRODUCT_NAME = WatchLy;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+		51CCC5C658995C06109BB123 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		72D63EE35895E9625D50AA14 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		EEAC24479602F1F2CE8B222E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J7HXJNQ74W;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchLy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.vidfast.ipad;
+				PRODUCT_NAME = WatchLy;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		663D737336CC1AAA74B771FC /* Build configuration list for PBXProject "VidfastiPad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				72D63EE35895E9625D50AA14 /* Debug */,
+				51CCC5C658995C06109BB123 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D5257E9729C10D50FF2BBE88 /* Build configuration list for PBXNativeTarget "VidfastiPad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EEAC24479602F1F2CE8B222E /* Debug */,
+				31006C13796D0C9452A3EADC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A426B929C0EDF90D640491D8 /* Project object */;
+}
