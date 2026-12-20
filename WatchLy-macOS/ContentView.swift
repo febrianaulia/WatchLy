@@ -460,16 +460,12 @@ struct ContentView: View {
 
     private var categoriesDropdownMenu: some View {
         Menu {
-            Button {
+            Button("Indonesian") {
                 openIndonesianCatalog(for: tab == .series ? .series : .movies)
-            } label: {
-                Label("Indonesian", systemImage: "sparkles")
             }
 
-            Button {
+            Button("Anime") {
                 openAnimeCatalog(for: tab == .movies ? .movies : .series)
-            } label: {
-                Label("Anime", systemImage: "star.fill")
             }
 
             if !movieGenres.isEmpty {
@@ -1203,9 +1199,9 @@ private struct HomeGenreRail<Pill: View>: View {
             HStack(spacing: 10) {
                 pillBuilder("All", nil, selectedGenreId == nil && !indonesianActive && !animeActive, onAll)
 
-                pillBuilder("Indonesian", "sparkles", indonesianActive, onIndonesian)
+                pillBuilder("Indonesian", nil, indonesianActive, onIndonesian)
 
-                pillBuilder("Anime", "star.fill", animeActive, onAnime)
+                pillBuilder("Anime", nil, animeActive, onAnime)
 
                 ForEach(genres) { genre in
                     pillBuilder(genre.name, nil, selectedGenreId == genre.id) {

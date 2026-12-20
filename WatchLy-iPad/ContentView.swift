@@ -329,15 +329,11 @@ struct ContentView: View {
                     HStack(spacing: isCompact ? 8 : 10) {
                         if isCompact {
                             Menu {
-                                Button {
+                                Button("Indonesian") {
                                     openIndonesianCatalog(for: tab == .series ? .series : .movies)
-                                } label: {
-                                    Label("Indonesian", systemImage: "sparkles")
                                 }
-                                Button {
+                                Button("Anime") {
                                     openAnimeCatalog(for: tab == .movies ? .movies : .series)
-                                } label: {
-                                    Label("Anime", systemImage: "star.fill")
                                 }
                                 if !movieGenres.isEmpty {
                                     Section("Movie Genres") {
@@ -436,16 +432,12 @@ struct ContentView: View {
 
     private var categoriesDropdownMenu: some View {
         Menu {
-            Button {
+            Button("Indonesian") {
                 openIndonesianCatalog(for: tab == .series ? .series : .movies)
-            } label: {
-                Label("Indonesian", systemImage: "sparkles")
             }
 
-            Button {
+            Button("Anime") {
                 openAnimeCatalog(for: tab == .movies ? .movies : .series)
-            } label: {
-                Label("Anime", systemImage: "star.fill")
             }
 
             if !movieGenres.isEmpty {
@@ -704,11 +696,11 @@ struct ContentView: View {
                             filteredItems = []
                         }
 
-                        genrePill("Indonesian", icon: "sparkles", active: indonesianFilter, isCompact: isCompact) {
+                        genrePill("Indonesian", active: indonesianFilter, isCompact: isCompact) {
                             openIndonesianCatalog(for: isSeries ? .series : .movies)
                         }
 
-                        genrePill("Anime", icon: "star.fill", active: animeFilter, isCompact: isCompact) {
+                        genrePill("Anime", active: animeFilter, isCompact: isCompact) {
                             openAnimeCatalog(for: isSeries ? .series : .movies)
                         }
 
@@ -1248,10 +1240,10 @@ private struct HomeGenreRail<Pill: View>: View {
                         pillBuilder("All", nil, true, onAll)
                             .id(0)
 
-                        pillBuilder("Indonesian", "sparkles", false, onIndonesian)
+                        pillBuilder("Indonesian", nil, false, onIndonesian)
                             .id(1)
 
-                        pillBuilder("Anime", "star.fill", false, onAnime)
+                        pillBuilder("Anime", nil, false, onAnime)
                             .id(2)
 
                         ForEach(Array(genres.enumerated()), id: \.element.id) { idx, genre in
