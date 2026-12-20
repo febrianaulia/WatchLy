@@ -8,7 +8,6 @@
 *Netflix-grade editorial design meets Apple Liquid Glass (macOS / iPadOS / iOS 26+), TMDB catalog intelligence, and a distraction-free full-screen player.*
 
 [![Platform](https://img.shields.io/badge/Platform-macOS%2014%2B%20%7C%20iPadOS%2017%2B%20%7C%20iOS%2017%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](#editions-comparison)
-[![Liquid Glass](https://img.shields.io/badge/Liquid%20Glass-macOS%20%2F%20iOS%20%2F%20iPadOS%2026%2B-BF5AF2?style=for-the-badge&logo=apple&logoColor=white)](#apple-liquid-glass--120fps-motion)
 [![Swift](https://img.shields.io/badge/Swift-5-F05138?style=for-the-badge&logo=swift&logoColor=white)](#architecture--codebase)
 [![SwiftUI](https://img.shields.io/badge/UI-100%25%20SwiftUI-147EFB?style=for-the-badge)](#architecture--codebase)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-30D158?style=for-the-badge)](#engineering-highlights)
