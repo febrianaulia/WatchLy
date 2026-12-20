@@ -4,21 +4,21 @@
 
 # WatchLy
 
-**A native SwiftUI cinema streaming experience crafted separately for iPad and iPhone**  
-*Netflix-grade editorial design meets Apple Liquid Glass (iOS / iPadOS 26+), TMDB catalog intelligence, and a distraction-free full-screen player.*
+**A native SwiftUI cinema streaming suite crafted separately for macOS, iPadOS, and iOS**  
+*Netflix-grade editorial design meets Apple Liquid Glass (macOS / iPadOS / iOS 26+), TMDB catalog intelligence, and a distraction-free full-screen player.*
 
-[![Platform](https://img.shields.io/badge/Platform-iOS%2017%2B%20%7C%20iPadOS%2017%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](#editions-comparison)
-[![Liquid Glass](https://img.shields.io/badge/Liquid%20Glass-iOS%20%2F%20iPadOS%2026%2B-BF5AF2?style=for-the-badge&logo=apple&logoColor=white)](#apple-liquid-glass--120fps-motion)
+[![Platform](https://img.shields.io/badge/Platform-macOS%2014%2B%20%7C%20iPadOS%2017%2B%20%7C%20iOS%2017%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](#editions-comparison)
+[![Liquid Glass](https://img.shields.io/badge/Liquid%20Glass-macOS%20%2F%20iOS%20%2F%20iPadOS%2026%2B-BF5AF2?style=for-the-badge&logo=apple&logoColor=white)](#apple-liquid-glass--120fps-motion)
 [![Swift](https://img.shields.io/badge/Swift-5-F05138?style=for-the-badge&logo=swift&logoColor=white)](#architecture--codebase)
 [![SwiftUI](https://img.shields.io/badge/UI-100%25%20SwiftUI-147EFB?style=for-the-badge)](#architecture--codebase)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-30D158?style=for-the-badge)](#engineering-highlights)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0)
 
-[Overview](#overview) · [Screenshots](#screenshots) · [Features](#key-features) · [Architecture](#architecture--codebase) · [Getting Started](#getting-started) · [Install IPA](#installing-pre-built-ipa-releases) · [Troubleshooting](#troubleshooting)
+[Overview](#overview) · [Screenshots](#screenshots) · [Features](#key-features) · [Architecture](#architecture--codebase) · [Getting Started](#getting-started) · [Install DMG / IPA](#installing-pre-built-releases) · [Troubleshooting](#troubleshooting)
 
 <br />
 
-<img src="docs/screenshots/ipad/01-home-hero.jpg" alt="WatchLy iPad Home Hero Billboard" width="100%" />
+<img src="docs/screenshots/macos/01-movies-hero.jpg" alt="WatchLy for macOS — Avengers: Doomsday Movies Hero" width="100%" />
 
 </div>
 
@@ -26,27 +26,58 @@
 
 ## Overview
 
-**WatchLy** is a purely native Apple cinema app built from scratch in **SwiftUI** with zero third-party packages. Rather than stretching a single universal interface across mismatched form factors, this repository maintains **two dedicated, non-universal Xcode projects**:
+**WatchLy** is a 100% native Apple cinema streaming suite built from scratch with **SwiftUI**, **AppKit**, **UIKit**, and **WebKit** — with zero third-party packages. Rather than compromising ergonomics with a single universal wrapper, this monorepo maintains **three dedicated, platform-native Xcode projects**:
 
-- **`WatchLy-iPad`** — engineered for widescreen iPad canvases with a floating **Apple Liquid Glass** top navigation pill, full-bleed 16:9 cinema billboards, multi-column browse grids, and a wide 920pt Netflix-style title detail modal.
-- **`WatchLy-iPhone`** — engineered for one-handed iPhone ergonomics with a portrait-locked browsing experience, a crystal-clear floating **Apple Liquid Glass** bottom dock, vertical hero posters, and an auto-rotating landscape-locked video player.
+- **`WatchLy-macOS`** — a true native **macOS SwiftUI + AppKit** desktop app (not Catalyst) featuring a symmetrical `52pt` smoky title bar aligned with macOS traffic lights, an animated snow-sparkle & shimmering `WATCHLY` brand lockup, centered **Apple Liquid Glass** navigation, frosted Play + title hover cards with gold **`4K`** badges, pixel-exact left/right carousel arrows, native Menu Bar shortcuts (`⌘F`, `⌘1–4`, `⌘,`, `⌘R`, `Esc`), a custom About window, and a full-window `WKWebView` player bridged directly to **Native macOS Window Full Screen**.
+- **`WatchLy-iPad`** — tailored for widescreen iPad canvases (`TARGETED_DEVICE_FAMILY = 2`) with a floating **Apple Liquid Glass** top navigation pill, full-bleed 16:9 cinema billboards, multi-column browse grids, and a wide 920pt Netflix-style title detail modal.
+- **`WatchLy-iPhone`** — crafted for one-handed iPhone ergonomics (`TARGETED_DEVICE_FAMILY = 1`) with portrait-locked browsing, a crystal-clear floating **Apple Liquid Glass** bottom dock, vertical hero posters, and an auto-rotating landscape-locked video player.
 
 ### Editions Comparison
 
-| Specification | [`WatchLy-iPad`](./WatchLy-iPad) | [`WatchLy-iPhone`](./WatchLy-iPhone) |
-| :--- | :--- | :--- |
-| **Xcode Project** | `WatchLy-iPad/WatchLyiPad.xcodeproj` | `WatchLy-iPhone/WatchLyiPhone.xcodeproj` |
-| **Device Family** | iPad only (`TARGETED_DEVICE_FAMILY = 2`) | iPhone only (`TARGETED_DEVICE_FAMILY = 1`) |
-| **Bundle Identifier** | `app.watchly.ipad` | `app.watchly.iphone` |
-| **Deployment Target** | iPadOS 17.0+ *(Liquid Glass native on 26.0+)* | iOS 17.0+ *(Liquid Glass native on 26.0+)* |
-| **Navigation Chrome** | Floating Liquid Glass top bar + Categories menu | Floating Liquid Glass bottom dock + top action pills |
-| **Detail Presentation** | Centered 920pt cinema sheet (`#181818`) | Edge-to-edge full-screen sheet |
-| **Orientation Policy** | All iPad orientations supported | Browsing locked to **Portrait**; Player auto-locks **Landscape** |
-| **Pre-built Package** | [`WatchLy-iPad.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) | [`WatchLy-iPhone.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) |
+| Specification | [`WatchLy-macOS`](./WatchLy-macOS) | [`WatchLy-iPad`](./WatchLy-iPad) | [`WatchLy-iPhone`](./WatchLy-iPhone) |
+| :--- | :--- | :--- | :--- |
+| **Xcode Project** | `WatchLy-macOS/WatchLymacOS.xcodeproj` | `WatchLy-iPad/WatchLyiPad.xcodeproj` | `WatchLy-iPhone/WatchLyiPhone.xcodeproj` |
+| **Platform / Family** | Native macOS (`arm64` AppKit + SwiftUI) | iPad only (`TARGETED_DEVICE_FAMILY = 2`) | iPhone only (`TARGETED_DEVICE_FAMILY = 1`) |
+| **Bundle Identifier** | `app.watchly.macos` | `app.watchly.ipad` | `app.watchly.iphone` |
+| **Deployment Target** | macOS 14.0+ *(Liquid Glass on 26.0+)* | iPadOS 17.0+ *(Liquid Glass on 26.0+)* | iOS 17.0+ *(Liquid Glass on 26.0+)* |
+| **Navigation Chrome** | Symmetrical 52pt smoky header + centered Liquid Glass dock + Menu Bar shortcuts | Floating Liquid Glass top bar + Categories menu | Floating Liquid Glass bottom dock + top action pills |
+| **Interaction Model** | Mouse hover frosted Play cards (`4K` gold), pixel-exact `‹`/`›` arrows, keyboard shortcuts | Touch & pointer gestures, edge scroll arrows | One-handed touch gestures, Portrait browsing / Landscape player lock |
+| **Pre-built Package** | [`WatchLy-macOS.dmg`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) | [`WatchLy-iPad.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) | [`WatchLy-iPhone.ipa`](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0) |
 
 ---
 
 ## Screenshots
+
+### Mac Edition (`WatchLy-macOS`)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/macos/01-movies-hero.jpg" alt="WatchLy macOS Movies Hub — Avengers: Doomsday" width="100%" /><br />
+      <sub><b>Movies Hub &amp; Symmetrical Liquid Glass Header</b> — 52pt smoky bar aligned with traffic lights, snow-sparkle shimmering <code>WATCHLY</code> wordmark, gold <code>4K</code> badge, and Top 10 rankings.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/macos/02-home-hero.jpg" alt="WatchLy macOS Home Hero — I Play Rocky" width="100%" /><br />
+      <sub><b>Home Hero Billboard &amp; Trending Now</b> — Top-aligned cinema framing preserves full actor headroom beneath the smoky header, with left/right desktop carousel arrows.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/macos/03-home-catalog.jpg" alt="WatchLy macOS Catalog Rows" width="100%" /><br />
+      <sub><b>Desktop Catalog, Top 10 &amp; Indonesian Cinema</b> — Smooth mouse-friendly <code>‹</code>/<code>›</code> arrows powered by <code>ScrollPosition(x:)</code> across Trending, Top 10 Movies/Series, and Indonesian rows.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/macos/04-series-hub.jpg" alt="WatchLy macOS TV Series Hub" width="100%" /><br />
+      <sub><b>TV Series Hub</b> — Dedicated series billboard, horizontal TV genre pills, and full numbered <i>Top 10 TV Series Today</i> with built-in Season &amp; Episode selection.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/screenshots/macos/05-settings-sheet.jpg" alt="WatchLy macOS Settings Sheet" width="78%" /><br />
+      <sub><b>Native macOS Settings Sheet (<code>⌘,</code>)</b> — <i>Mac Edition v1.00</i> brand header, live TMDB token status, Continue Watching / My List management, and Keyboard Shortcuts reference.</sub>
+    </td>
+  </tr>
+</table>
 
 ### iPad Edition (`WatchLy-iPad`)
 
@@ -58,7 +89,7 @@
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/ipad/02-title-detail.jpg" alt="iPad Netflix-Style Title Detail Modal" width="100%" /><br />
-      <sub><b>Title Detail Modal</b> — 920pt Netflix-inspired detail sheet with hero art, Play/My List/Like/Trailer actions, 2-column cast & metadata, and <i>More Like This</i> grid.</sub>
+      <sub><b>Title Detail Modal</b> — 920pt Netflix-inspired detail sheet with hero art, Play/My List/Like/Trailer actions, 2-column cast &amp; metadata, and <i>More Like This</i> grid.</sub>
     </td>
   </tr>
   <tr>
@@ -107,36 +138,29 @@
 ## Key Features
 
 ### Netflix-Grade Cinema UI & Apple Typography
-- Styled with Apple's native **San Francisco (`SF Pro`)** system typography, calibrated cinema contrast surfaces (`#0B0B0E` canvas, `#181818` detail cards), and Netflix-inspired red (`#E50914`) accents.
-- Custom neon **WatchLy** app icon and in-app brand watermark across posters and hero units.
+- Styled with Apple's native **San Francisco (`SF Pro`)** system typography, calibrated cinema surfaces (`#0B0B0E` canvas, `#181818` detail sheets), and Netflix crimson (`#E50914`) accents.
+- Custom neon **WatchLy** app icon (with dedicated 10-size Apple HIG squircle Dock icons on macOS) and in-app brand watermark across posters and hero units.
 
 ### Apple Liquid Glass & 120fps Motion
-- Uses native **iOS / iPadOS 26+ Liquid Glass** APIs (`.glassEffect(.clear.interactive())` wrapped in a unified `GlassEffectContainer`) on floating navigation bars, search headers, and bottom tab docks, with an automatic specular frosted fallback on iOS 17–25.
+- Uses native **macOS / iPadOS / iOS 26+ Liquid Glass** APIs (`.glassEffect(.clear.interactive())` wrapped in a unified `GlassEffectContainer`) on floating navigation bars, search headers, and bottom tab docks, with an automatic specular frosted fallback on earlier OS releases.
 - Engineered for **ProMotion 120fps** smoothness:
   - Scroll state is quantized to a single `Bool` threshold (`> 24pt`) via `onScrollGeometryChange(for: Bool.self)` — avoiding per-pixel view invalidation while scrolling.
-  - Heavy glass shaders are strictly reserved for floating top-level chrome; scrolling cards inside `ScrollView` stay lightweight.
-  - Spring-driven fade-scale search overlay with deferred keyboard focus and `.ignoresSafeArea(.keyboard)` on background rails prevents layout jitter.
+  - Heavy glass shaders stay strictly on floating top-level chrome; scrolling cards inside `ScrollView` remain ultra-lightweight.
+  - Spring-driven fade-scale search overlay with deferred keyboard focus prevents layout jitter.
 
-### Smart Discovery, Hero Billboard & Indonesian Catalog
-- **Auto-Rotating Hero Billboard**: Cycles featured titles with official transparent PNG logos fetched from TMDB, Top 10 rank badges, Match % scores, genre tags, and one-tap **Play**, **More Info**, and **My List** controls.
-- **Top 10 Numbered Rankings**: Oversized outlined rank numerals for both *Top 10 Movies Today* and *Top 10 TV Series Today*.
-- **Indonesian Cinema Spotlight**: Dedicated **Indonesian (`ID`)** filter pill and curated horizontal rows for both Indonesian movies and TV series.
-- **Instant Search Overlay**: Live debounced search across Movies and TV Series, *Top Searches* suggestions, color-coded genre browse cards, and *All / Movies / Series* tab filtering.
+### Dedicated macOS Desktop Polish (`WatchLy-macOS`)
+- **Symmetrical 52pt Smoky Title Bar**: Aligns macOS traffic lights, the animated **snow-sparkle & shimmering `WATCHLY`** lockup, dead-center Liquid Glass navigation capsule, and right-side `Search ⌘F` + `Settings` controls on one continuous centerline, with full window dragging across empty header areas.
+- **Frosted Hover Poster Cards & Gold `4K` Badges**: Hovering any movie or series poster smoothly elevates the card, revealing a cinema gold **`4K`** pill (`#FFCC33`), a centered frosted Play button for instant playback, and an inset frosted title/year glass card.
+- **Pixel-Exact Desktop Carousel Arrows**: Every horizontal rail (Trending Now, Top 10, Indonesian, Poster rows, Continue Watching, and Genre strips) includes left/right (`‹` / `›`) buttons powered by macOS `ScrollPosition(x:)` + `onScrollGeometryChange` so every click smoothly glides 72% of the viewport width and stays synced with Trackpad/Mouse gestures.
+- **Native Menu Bar Shortcuts & Custom About Window**: Supports `⌘F` (Search), `⌘1–⌘4` (Tabs), `⌘R` (Refresh), `⌘,` (Settings), `Esc` (Dismiss / Exit Full Screen), plus a studio-styled **About WatchLy** (`WatchLy for macOS version 1.00`) window.
+- **Borderless Native Full Screen Video Player**: Detaches `NSToolbar` automatically when entering Full Screen (eliminating top grey chrome), bridges HTML5 fullscreen APIs directly to **Native macOS Window Full Screen** so clicking **Subtitle / CC / Audio / Quality** menus never exits fullscreen, and blocks hidden ad popups via `WKUIDelegate`.
 
-### Continue Watching & Persistent My List
-- **Continue Watching Rail**: 2:3 vertical posters with top-right frosted `HD` pills, flush red progress bars, centered Play controls, and last-watched Season/Episode badges (`S1:E2`) persisted locally in `UserDefaults`.
-- **My List**: Instant bookmarking synchronized across Hero banners, catalog cards, and Title Detail views.
-
-### Netflix-Style Title Detail & Episode Picker
-- Single-call metadata hydration via TMDB `append_to_response=images,credits,videos,recommendations,similar`.
-- Full cast list, director/creator info, release year, maturity rating, runtime/season count, official YouTube trailer link, 3-column **More Like This**, **Trailers & More**, and **About** sections.
-- Built-in **Season & Episode Picker** for TV Series with per-episode thumbnails, runtimes, synopses, and one-tap episode playback.
-
-### Full-Screen Video Player & iPhone Orientation Lock
-- Embedded `WKWebView` player preserving the native WebKit user agent and restricting helper scripts to the main frame for clean HTML5/HLS playback.
-- **Auto-Hide Minimalist HUD**: Borderless text-only `< Title` and `✕` controls automatically fade out after **3.5 seconds** and reappear on any tap — implemented via a passive `UIView.hitTest(_:with:)` touch observer so native video play/pause touches are never intercepted.
-- **Built-in Mirror Switcher & Reload**: Switch playback mirrors (`vidfast.vc`, `vidfast.pro`, `vidfast.in`) or trigger a clean reload without leaving the player.
-- **iPhone Orientation Lock** (`WatchLy-iPhone` only): Managed via `WatchLyOrientationLock` (`UIApplicationDelegate` + `UIWindowScene.requestGeometryUpdate`) so all browsing tabs stay strictly in **Portrait**, while launching a movie or episode smoothly rotates and locks the player in **Landscape** (and restores Portrait on dismiss).
+### Smart Discovery, Continue Watching & Title Detail
+- **Auto-Rotating Hero Billboard**: Cycles featured titles with official transparent TMDB PNG title logos, Top 10 rank badges, Match % scores, top-anchored headroom framing, and one-tap **Play**, **More Info**, and **My List** controls.
+- **Continue Watching & Persistent My List**: Vertical 2:3 cards with progress bars, centered Play controls, and Season/Episode resumption persisted locally in `UserDefaults`.
+- **Netflix-Style Title Detail & Episode Picker**: Single-call `append_to_response=images,credits,videos,recommendations,similar` metadata hydration, cast/director credits, official YouTube trailer links, **Season & Episode Picker** for TV Series, *More Like This*, *Trailers & More*, and *About*.
+- **Indonesian Cinema Spotlight & Instant Search**: Dedicated **Indonesian (`ID`)** filter pill and curated rows for both Indonesian movies and TV series, plus live debounced search with *Top Searches* and category cards.
+- **iPhone Orientation Lock (`WatchLy-iPhone`)**: Strictly locks browsing tabs to **Portrait** while automatically rotating and locking the full-screen video player in **Landscape**.
 
 ---
 
@@ -146,15 +170,15 @@
 
 ```mermaid
 flowchart TD
-    App["WatchLyiPadApp / WatchLyiPhoneApp\n(@main + Orientation Lock on iPhone)"] --> Content["ContentView\n(Navigation Shell · Liquid Glass Chrome · State)"]
+    App["WatchLymacOSApp · WatchLyiPadApp · WatchLyiPhoneApp\n(@main · Menu Bar on Mac · Orientation Lock on iPhone)"] --> Content["ContentView\n(Navigation Shell · Liquid Glass Chrome · State)"]
     Content -->|No TMDB Token| Onboard["WatchLyOnboardingView\n(Token Input + Live Validation)"]
     Content -->|Authenticated| Tabs["Home · Series · Movies · My List"]
     Tabs --> Hero["WatchLyHeroView\n(Auto-Rotating Billboard + TMDB PNG Logo)"]
-    Tabs --> Rows["WatchLyRows\n(Continue Watching · Top 10 · Genre & ID Rails)"]
+    Tabs --> Rows["WatchLyRows\n(Continue Watching · Top 10 · Hover 4K Cards · Carousel Arrows)"]
     Content --> Search["WatchLySearchView\n(Debounced Search · Genre Cards)"]
-    Content --> Settings["WatchLySettingsSheet\n(Token Management · Cache · Edition Info)"]
+    Content --> Settings["WatchLySettingsView & WatchLyAboutView\n(Token Management · Shortcuts · Edition Info)"]
     Content --> Detail["WatchLyDetailView\n(Cast · Trailers · Seasons & Episodes · More Like This)"]
-    Detail --> Player["WatchLyPlayerView\n(WKWebView · Passive Touch HUD · Mirror Switcher)"]
+    Detail --> Player["WatchLyPlayerView\n(WKWebView · Auto-Hide HUD · Native FS Bridge · Mirror Switcher)"]
     Rows --> Player
     Hero --> Player
 
@@ -169,68 +193,63 @@ flowchart TD
 ```text
 WatchLy/
 ├── README.md                                  # Root documentation (this file)
-├── .gitignore                                 # Excludes Xcode user state, builds & .ipa binaries
+├── .gitignore                                 # Excludes Xcode user state, builds, .ipa & .dmg binaries
 ├── docs/
 │   ├── assets/
 │   │   └── watchly-logo.png                   # WatchLy app icon asset for docs
 │   └── screenshots/
+│       ├── macos/                             # 5 Mac Edition showcase screenshots
 │       ├── ipad/                              # 5 iPad Edition showcase screenshots
 │       └── iphone/                            # 4 iPhone Edition showcase screenshots
+├── WatchLy-macOS/                             # Dedicated native macOS Xcode project (AppKit + SwiftUI)
+│   ├── WatchLymacOS.xcodeproj                 # Generated from project.yml via XcodeGen
+│   ├── project.yml                            # XcodeGen spec (platform: macOS, Hardened Runtime)
+│   ├── WatchLymacOS.entitlements              # App Sandbox + Outgoing Network Client
+│   ├── Info.plist                             # Dark appearance + ATS web content config
+│   ├── Assets.xcassets                        # 10-size macOS HIG squircle AppIcon + WatchLyLogo
+│   ├── WatchLymacOSApp.swift                  # macOS @main, Menu Bar commands & About window
+│   ├── ContentView.swift                      # Symmetrical 52pt smoky header, Liquid Glass dock & tabs
+│   ├── TMDBService.swift                      # TMDB API client, models & WatchLyStore
+│   ├── WatchLyTheme.swift                     # AppKit NSImage cache, snow-sparkle lockup, Liquid Glass & window chrome
+│   ├── WatchLyHeroView.swift                  # Top-aligned widescreen Hero Billboard
+│   ├── WatchLyRows.swift                      # Frosted 4K hover cards, Top 10 & pixel-exact ScrollPosition arrows
+│   ├── WatchLyDetailView.swift                # 920pt Netflix modal, Episodes & More Like This
+│   ├── WatchLySearchView.swift                # Instant search overlay & category grid
+│   ├── WatchLyPlayerView.swift                # NSViewRepresentable WKWebView, WKUIDelegate & Native FS bridge
+│   └── WatchLyOnboardingAndSettings.swift     # Onboarding, Settings sheet (shortcuts) & custom About window
 ├── WatchLy-iPad/                              # Dedicated iPad-only Xcode project
 │   ├── WatchLyiPad.xcodeproj                  # Generated from project.yml via XcodeGen
 │   ├── project.yml                            # XcodeGen spec (TARGETED_DEVICE_FAMILY: 2)
-│   ├── Info.plist                             # iPad orientations + ATS web content config
-│   ├── Assets.xcassets                        # AppIcon (1024px), WatchLyLogo, LaunchBg
-│   ├── WatchLyiPadApp.swift                   # iPad @main entry point
-│   ├── ContentView.swift                      # Root tabs, Liquid Glass top bar, async loader
-│   ├── TMDBService.swift                      # TMDB API client, models, store & CachedImage
-│   ├── WatchLyTheme.swift                     # Colors, SF Pro scales, Liquid Glass helpers
-│   ├── WatchLyHeroView.swift                  # Widescreen auto-rotating Hero Billboard
-│   ├── WatchLyRows.swift                      # Continue Watching, Top 10 & horizontal rails
-│   ├── WatchLyDetailView.swift                # 920pt Netflix modal, Episodes & More Like This
-│   ├── WatchLySearchView.swift                # Spring-animated search overlay & category grid
-│   ├── WatchLyPlayerView.swift                # Full-screen WKWebView player & auto-hide HUD
-│   └── WatchLyOnboardingAndSettings.swift     # TMDB onboarding flow & Settings sheet
+│   └── ...                                    # 10 SwiftUI source files + Assets.xcassets
 └── WatchLy-iPhone/                            # Dedicated iPhone-only Xcode project
     ├── WatchLyiPhone.xcodeproj                # Generated from project.yml via XcodeGen
     ├── project.yml                            # XcodeGen spec (TARGETED_DEVICE_FAMILY: 1)
-    ├── Info.plist                             # Portrait + Landscape orientations + ATS config
-    ├── Assets.xcassets                        # AppIcon (1024px), WatchLyLogo, LaunchBg
-    ├── WatchLyiPhoneApp.swift                 # iPhone @main + Portrait/Landscape orientation lock
-    ├── ContentView.swift                      # Root tabs, Liquid Glass bottom dock, async loader
-    ├── TMDBService.swift                      # TMDB API client, models, store & CachedImage
-    ├── WatchLyTheme.swift                     # Colors, SF Pro scales, Liquid Glass helpers
-    ├── WatchLyHeroView.swift                  # Portrait Hero Billboard
-    ├── WatchLyRows.swift                      # Compact Continue Watching, Top 10 & 3-col grids
-    ├── WatchLyDetailView.swift                # Full-screen Netflix detail sheet & Episode picker
-    ├── WatchLySearchView.swift                # iPhone search overlay & category browse
-    ├── WatchLyPlayerView.swift                # Auto-landscape WKWebView player & auto-hide HUD
-    └── WatchLyOnboardingAndSettings.swift     # Zero-clipping iPhone onboarding & Settings sheet
+    └── ...                                    # 10 SwiftUI source files + Assets.xcassets
 ```
 
 ### Module Reference
 
 | File | Approx. LOC | Responsibility |
 | :--- | :---: | :--- |
-| `WatchLyiPadApp.swift` / `WatchLyiPhoneApp.swift` | 12 / 48 | `@main` app entry point; iPhone variant adds `WatchLyAppDelegate` & `WatchLyOrientationLock` for Portrait UI / Landscape Player locking. |
-| `ContentView.swift` | ~1,265 | Root navigation shell, Liquid Glass floating chrome, parallel 12-request TMDB catalog hydration, genre filtering, and pagination. |
-| `TMDBService.swift` | ~710 | `async/await` TMDB v3/v4 API service, Codable models, `WatchLyStore` (Continue Watching & My List), and `NSCache`-backed `CachedImage`. |
-| `WatchLyTheme.swift` | ~388 | Design tokens (`canvas`, `surface`, `netflixRed`), `WatchLyGlassGroup`, `.watchLyLiquidGlass()` modifiers (iOS 26+ native & iOS 17–25 fallback), and button styles. |
-| `WatchLyHeroView.swift` | ~507 | Auto-rotating Hero Billboard carousel with official TMDB logo fetching, rank badges, Match % indicators, and smooth gradient scrims. |
-| `WatchLyRows.swift` | ~860 | Continue Watching poster cards (with `HD` pill & flush red progress bar), Netflix Top 10 numbered rows, widescreen cards, and 3-column grids. |
+| `WatchLy*App.swift` | 12 – 90 | `@main` entry point; Mac adds Menu Bar shortcuts (`⌘1–4`, `⌘F`, `⌘,`, `⌘R`) & custom About window; iPhone adds `WatchLyOrientationLock`. |
+| `ContentView.swift` | ~1,260 | Root navigation shell, Liquid Glass floating chrome, parallel 12-request TMDB catalog hydration, genre filtering, and pagination. |
+| `TMDBService.swift` | ~710 | `async/await` TMDB v3/v4 API service, Codable models, and `WatchLyStore` (Continue Watching & My List persistence). |
+| `WatchLyTheme.swift` | ~590 | Design tokens (`canvas`, `surface`, `netflixRed`, `gold4K`), `NSCache` image loader (`NSImage`/`UIImage`), `WatchLyGlassGroup`, `.watchLyLiquidGlass()`, and macOS window/titlebar configurator. |
+| `WatchLyHeroView.swift` | ~507 | Auto-rotating Hero Billboard carousel with official TMDB logo fetching, rank badges, Match % indicators, and headroom-safe framing. |
+| `WatchLyRows.swift` | ~1,100 | Continue Watching poster cards, Netflix Top 10 numbered rows, frosted 4K hover cards, widescreen cards, `MacHorizontalArrowScrollView`, and adaptive grids. |
 | `WatchLyDetailView.swift` | ~1,338 | Netflix-style Title Detail experience, Season & Episode switcher, Cast/Director metadata, *More Like This*, *Trailers & More*, and *About*. |
 | `WatchLySearchView.swift` | ~378 | Debounced real-time search across movies & TV shows, *Top Searches*, filter pills, and genre discovery tiles. |
-| `WatchLyPlayerView.swift` | ~435 | `UIViewRepresentable` `WKWebView` container with passive touch observation (`TouchObservingWebContainer`), 3.5s auto-hide HUD, and server mirror selector. |
-| `WatchLyOnboardingAndSettings.swift` | ~375 | First-run TMDB token onboarding with live validation, Settings modal (token update, clear history, edition badge & copyright). |
+| `WatchLyPlayerView.swift` | ~530 | `NSViewRepresentable` / `UIViewRepresentable` `WKWebView` container with passive pointer/touch HUD, 3.5s auto-hide, Native macOS Window Full Screen bridge, `WKUIDelegate` popup blocker, and 3-mirror server selector. |
+| `WatchLyOnboardingAndSettings.swift` | ~550 | First-run TMDB token onboarding with live validation, Settings sheet (token update, history reset, shortcuts), and custom macOS About window. |
 
 ---
 
 ## Engineering Highlights
 
-- **Zero External Dependencies**: Built 100% on native `SwiftUI`, `UIKit`, `WebKit`, and `Foundation` — instant clean builds with no CocoaPods or SPM download overhead.
-- **Parallel Async Hydration**: On startup, `ContentView.loadAllInitialData()` launches 12 `async let` TMDB endpoints concurrently (`trending/all/week`, popular/now playing/top rated/upcoming movies, popular/top rated/on-the-air series, Indonesian movies & series, and genre lists).
-- **Flicker-Free Image Caching**: `CachedImage` combines `NSCache<NSURL, UIImage>` with `URLSession` deduplication so scrolling back and forth across hundreds of posters renders instantaneously from memory.
-- **Redirect-Safe `WKWebView` Lifecycle**: Tracks `lastRequestedURL` and an explicit `reloadNonce` inside the `Coordinator` instead of comparing `webView.url != url`, preventing SwiftUI state updates (like HUD auto-hide) from accidentally reloading the stream on HTTP redirects.
+- **Zero External Dependencies**: Built 100% on native `SwiftUI`, `AppKit`, `UIKit`, `WebKit`, and `Foundation` — fast clean builds with no CocoaPods or SwiftPM overhead.
+- **Parallel Async Hydration**: `ContentView.loadAllInitialData()` launches 12 `async let` TMDB endpoints concurrently (`trending/all/week`, popular/now playing/top rated/upcoming movies, popular/top rated/on-the-air series, Indonesian movies & series, and genre lists).
+- **Flicker-Free Image Caching**: `CachedImage` combines `NSCache` (`NSImage` on macOS, `UIImage` on iOS/iPadOS) with `URLSession` so scrolling across hundreds of posters renders instantaneously from memory.
+- **Redirect-Safe `WKWebView` Lifecycle**: Tracks `lastRequestedURL` and an explicit `reloadNonce` inside the `Coordinator` rather than comparing `webView.url != url`, preventing SwiftUI HUD state updates from accidentally reloading streams on HTTP redirects.
 
 ---
 
@@ -239,7 +258,7 @@ WatchLy/
 ### Prerequisites
 
 - **macOS** with **Xcode 16+** *(Xcode 26+ SDK recommended for native Apple Liquid Glass rendering)*
-- An **Apple ID** (free personal team or paid Apple Developer account) for device signing
+- An **Apple ID** (free personal team or paid Apple Developer account) for code signing
 - A free **TMDB API Read Access Token (v4 auth)** from [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api)
 - *(Optional)* [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) if you modify `project.yml`
 
@@ -258,40 +277,36 @@ cd WatchLy
 
 ### 3. Build & Run in Xcode
 
-1. Open the project matching your target device:
+1. Open the project matching your target platform:
+   - **Mac:** `WatchLy-macOS/WatchLymacOS.xcodeproj`
    - **iPad:** `WatchLy-iPad/WatchLyiPad.xcodeproj`
    - **iPhone:** `WatchLy-iPhone/WatchLyiPhone.xcodeproj`
-2. Select your connected device or an iOS/iPadOS Simulator in Xcode's top toolbar.
-3. Select the app target → **Signing & Capabilities** → choose your **Team** (and adjust the Bundle Identifier if desired).
+2. Select **My Mac**, your connected iPhone/iPad, or a Simulator in Xcode's destination bar.
+3. Select the app target → **Signing & Capabilities** → choose your **Team** (and adjust the Bundle Identifier if needed).
 4. Press **Run (`⌘R`)**.
-5. On first launch, paste your **TMDB API Read Access Token** into the WatchLy onboarding screen and tap **Start Watching on WatchLy**.
-
-> **Tip for Xcode Canvas Previews:** Xcode's SwiftUI Canvas sandbox does not share the macOS pasteboard (right-clicking a field only shows *AutoFill*). To interact with the full live catalog without editing code, run the app in the **iOS / iPadOS Simulator (`⌘R`)** where `⌘V` paste works normally and persists your token across launches.
+5. On first launch, paste your **TMDB API Read Access Token** into the WatchLy onboarding screen and click **Start Watching on WatchLy**.
 
 ### Regenerating `.xcodeproj` with XcodeGen
 
-Both targets include a declarative `project.yml`. If you add or rename Swift files:
+All three targets include a declarative `project.yml`. If you add or rename Swift files:
 
 ```bash
-# For iPad Edition
-cd WatchLy-iPad && xcodegen generate
-
-# For iPhone Edition
-cd WatchLy-iPhone && xcodegen generate
+cd WatchLy-macOS && xcodegen generate
+cd ../WatchLy-iPad && xcodegen generate
+cd ../WatchLy-iPhone && xcodegen generate
 ```
 
 ---
 
-## Installing Pre-Built `.ipa` Releases
+## Installing Pre-Built Releases
 
-Signed `.ipa` packages are published separately from the source tree under [**GitHub Releases**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0):
+Signed binaries are published separately from the source tree under [**GitHub Releases (`v1.0.0`)**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0):
 
-- **`WatchLy-iPad.ipa`** — for iPadOS 17.0+
-- **`WatchLy-iPhone.ipa`** — for iOS 17.0+
-
-You can install either `.ipa` onto your device using:
-- **Xcode**: Connect device → **Window → Devices and Simulators (`⇧⌘2`)** → drag the `.ipa` into **Installed Apps** *(requires matching signing profile)*.
-- **AltStore / SideStore / Sideloadly**: Select the `.ipa`, sign with your Apple ID, and install directly to your iPhone or iPad.
+| Asset | Platform | How to Install |
+| :--- | :--- | :--- |
+| **`WatchLy-macOS.dmg`** | macOS 14.0+ (Apple Silicon) | Open the `.dmg` and drag **`WatchLy.app`** into your **`Applications`** folder. |
+| **`WatchLy-iPad.ipa`** | iPadOS 17.0+ | Install via **Xcode → Devices and Simulators**, **AltStore**, **SideStore**, or **Sideloadly**. |
+| **`WatchLy-iPhone.ipa`** | iOS 17.0+ | Install via **Xcode → Devices and Simulators**, **AltStore**, **SideStore**, or **Sideloadly**. |
 
 ---
 
@@ -300,9 +315,9 @@ You can install either `.ipa` onto your device using:
 | Issue | Solution |
 | :--- | :--- |
 | **"Invalid TMDB Token" during onboarding** | Ensure you pasted the **API Read Access Token (v4)** (long `eyJ...` JWT string) rather than the shorter 32-character v3 API key. |
-| **Video shows an error or won't start** | Tap anywhere on the player screen to reveal the HUD, open the **Server Mirror** menu, and switch between `vidfast.vc`, `vidfast.pro`, and `vidfast.in`, or tap **Reload**. Some networks or DNS blockers restrict specific embed domains. |
-| **Liquid Glass looks frosted instead of clear refraction** | Native `.glassEffect(.clear.interactive())` activates automatically on **iOS / iPadOS 26.0+**. Devices running iOS 17–25 render the built-in dark frosted specular fallback. |
-| **Want to update or clear your TMDB token** | Tap the **Settings (`⚙`)** button in the top-right corner of WatchLy to update your token or reset local watch history. |
+| **Video shows an error or won't start** | Move the mouse (Mac) or tap the screen (iPad/iPhone) to reveal the top HUD, open the **Server Mirror** menu, and switch between `vidfast.vc`, `vidfast.pro`, and `vidfast.in`, or choose **Reload Stream**. |
+| **Liquid Glass looks frosted instead of clear refraction** | Native `.glassEffect(.clear.interactive())` activates automatically on **macOS / iPadOS / iOS 26.0+**. Earlier OS versions render the built-in dark frosted specular fallback. |
+| **Want to update or clear your TMDB token** | Click the **Settings (`⚙`)** button (or press `⌘,` on Mac) to update your token or clear local watch history / My List. |
 
 ---
 

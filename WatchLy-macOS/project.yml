@@ -1,0 +1,47 @@
+name: WatchLymacOS
+options:
+  bundleIdPrefix: app.watchly
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  WatchLymacOS:
+    type: application
+    platform: macOS
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: WatchLy
+        LSApplicationCategoryType: public.app-category.entertainment
+        NSRequiresAquaSystemAppearance: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+    entitlements:
+      path: WatchLymacOS.entitlements
+    sources:
+      - path: WatchLymacOSApp.swift
+      - path: ContentView.swift
+      - path: TMDBService.swift
+      - path: WatchLyTheme.swift
+      - path: WatchLyHeroView.swift
+      - path: WatchLyRows.swift
+      - path: WatchLyDetailView.swift
+      - path: WatchLySearchView.swift
+      - path: WatchLyPlayerView.swift
+      - path: WatchLyOnboardingAndSettings.swift
+      - path: Assets.xcassets
+    settings:
+      base:
+        DEVELOPMENT_TEAM: J7HXJNQ74W
+        PRODUCT_BUNDLE_IDENTIFIER: app.watchly.macos
+        PRODUCT_NAME: WatchLy
+        INFOPLIST_KEY_CFBundleDisplayName: WatchLy
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2026 Febrian Aulia. All rights reserved."
+        MARKETING_VERSION: "1.00"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MACOSX_DEPLOYMENT_TARGET: 14.0
+        SWIFT_VERSION: 5.0
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES

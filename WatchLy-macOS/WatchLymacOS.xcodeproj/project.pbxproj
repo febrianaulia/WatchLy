@@ -1,0 +1,351 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		13D9531E17C1B5D55E3FEF7A /* WatchLyRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 942AEA841E776372E066ACB4 /* WatchLyRows.swift */; };
+		3124D9D1FEA3712A5180B0F2 /* WatchLyOnboardingAndSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AF32A87CD817EC1D70A66D /* WatchLyOnboardingAndSettings.swift */; };
+		3E752330988018C243A29B71 /* WatchLyHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B517F53A8866488CD2E1A9 /* WatchLyHeroView.swift */; };
+		5837F7BFB2290A220116F90F /* WatchLyPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0505CD903F203F8D48C71F78 /* WatchLyPlayerView.swift */; };
+		5EEFD3E31F6633C071DC9B34 /* WatchLyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE00712FB3EDA8C882CD76DE /* WatchLyDetailView.swift */; };
+		792DC8C94E3D51FC1EF871AB /* TMDBService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5525B12C64B1851B818D4F3F /* TMDBService.swift */; };
+		A632F45DA16442BE55D6DD0C /* WatchLyTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5FB1308E4332389EFDB4D30 /* WatchLyTheme.swift */; };
+		AC7589765A592C3178188033 /* WatchLySearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67C0E1D98ACB9B97283A3037 /* WatchLySearchView.swift */; };
+		B0A3C0CEDF2157D27F0405A8 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7693DDA9A7DA47B3B4E814 /* ContentView.swift */; };
+		B4CC8553DE2D55DDC55C7D8E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8B1F7CFD0790171A9BC273A6 /* Assets.xcassets */; };
+		D88DE0E1E7335ADEC2889033 /* WatchLymacOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3C6E79562B158915046A5C /* WatchLymacOSApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0505CD903F203F8D48C71F78 /* WatchLyPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyPlayerView.swift; sourceTree = "<group>"; };
+		5525B12C64B1851B818D4F3F /* TMDBService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBService.swift; sourceTree = "<group>"; };
+		67C0E1D98ACB9B97283A3037 /* WatchLySearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLySearchView.swift; sourceTree = "<group>"; };
+		78B517F53A8866488CD2E1A9 /* WatchLyHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyHeroView.swift; sourceTree = "<group>"; };
+		8B1F7CFD0790171A9BC273A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		8E7693DDA9A7DA47B3B4E814 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		942AEA841E776372E066ACB4 /* WatchLyRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyRows.swift; sourceTree = "<group>"; };
+		A5FB1308E4332389EFDB4D30 /* WatchLyTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyTheme.swift; sourceTree = "<group>"; };
+		BD3C6E79562B158915046A5C /* WatchLymacOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLymacOSApp.swift; sourceTree = "<group>"; };
+		C3AF32A87CD817EC1D70A66D /* WatchLyOnboardingAndSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyOnboardingAndSettings.swift; sourceTree = "<group>"; };
+		DE00712FB3EDA8C882CD76DE /* WatchLyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLyDetailView.swift; sourceTree = "<group>"; };
+		FCE62B8855AE1A4A314179FA /* WatchLymacOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchLymacOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		F1026FE4690BB42C17FBD1F1 = {
+			isa = PBXGroup;
+			children = (
+				8B1F7CFD0790171A9BC273A6 /* Assets.xcassets */,
+				8E7693DDA9A7DA47B3B4E814 /* ContentView.swift */,
+				5525B12C64B1851B818D4F3F /* TMDBService.swift */,
+				DE00712FB3EDA8C882CD76DE /* WatchLyDetailView.swift */,
+				78B517F53A8866488CD2E1A9 /* WatchLyHeroView.swift */,
+				BD3C6E79562B158915046A5C /* WatchLymacOSApp.swift */,
+				C3AF32A87CD817EC1D70A66D /* WatchLyOnboardingAndSettings.swift */,
+				0505CD903F203F8D48C71F78 /* WatchLyPlayerView.swift */,
+				942AEA841E776372E066ACB4 /* WatchLyRows.swift */,
+				67C0E1D98ACB9B97283A3037 /* WatchLySearchView.swift */,
+				A5FB1308E4332389EFDB4D30 /* WatchLyTheme.swift */,
+				FEE2859231A9AAA514B8DDE0 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FEE2859231A9AAA514B8DDE0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				FCE62B8855AE1A4A314179FA /* WatchLymacOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4FA137A5E7AB55F1B678AFD5 /* WatchLymacOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3E2FFD8F54FFFE3A37B21CE2 /* Build configuration list for PBXNativeTarget "WatchLymacOS" */;
+			buildPhases = (
+				7FAC9C5D66CC82552851960C /* Sources */,
+				6C0DE4D2AE352EAFFE158B08 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WatchLymacOS;
+			packageProductDependencies = (
+			);
+			productName = WatchLymacOS;
+			productReference = FCE62B8855AE1A4A314179FA /* WatchLymacOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CDCCFE0A07C84D2C79BA43DD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					4FA137A5E7AB55F1B678AFD5 = {
+						DevelopmentTeam = J7HXJNQ74W;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = E03E9D24DAF086301208CDEA /* Build configuration list for PBXProject "WatchLymacOS" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = F1026FE4690BB42C17FBD1F1;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = FEE2859231A9AAA514B8DDE0 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4FA137A5E7AB55F1B678AFD5 /* WatchLymacOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6C0DE4D2AE352EAFFE158B08 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B4CC8553DE2D55DDC55C7D8E /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7FAC9C5D66CC82552851960C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0A3C0CEDF2157D27F0405A8 /* ContentView.swift in Sources */,
+				792DC8C94E3D51FC1EF871AB /* TMDBService.swift in Sources */,
+				5EEFD3E31F6633C071DC9B34 /* WatchLyDetailView.swift in Sources */,
+				3E752330988018C243A29B71 /* WatchLyHeroView.swift in Sources */,
+				3124D9D1FEA3712A5180B0F2 /* WatchLyOnboardingAndSettings.swift in Sources */,
+				5837F7BFB2290A220116F90F /* WatchLyPlayerView.swift in Sources */,
+				13D9531E17C1B5D55E3FEF7A /* WatchLyRows.swift in Sources */,
+				AC7589765A592C3178188033 /* WatchLySearchView.swift in Sources */,
+				A632F45DA16442BE55D6DD0C /* WatchLyTheme.swift in Sources */,
+				D88DE0E1E7335ADEC2889033 /* WatchLymacOSApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0D502E11F77AC595645A6419 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = WatchLymacOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J7HXJNQ74W;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchLy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Febrian Aulia. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.00;
+				PRODUCT_BUNDLE_IDENTIFIER = app.watchly.macos;
+				PRODUCT_NAME = WatchLy;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		18452424C92ECF65EBCDEF1B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = WatchLymacOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J7HXJNQ74W;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WatchLy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Febrian Aulia. All rights reserved.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.00;
+				PRODUCT_BUNDLE_IDENTIFIER = app.watchly.macos;
+				PRODUCT_NAME = WatchLy;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		60A8ED00A994A1F799298565 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		F336F1779AB59B322C53D797 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3E2FFD8F54FFFE3A37B21CE2 /* Build configuration list for PBXNativeTarget "WatchLymacOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0D502E11F77AC595645A6419 /* Debug */,
+				18452424C92ECF65EBCDEF1B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E03E9D24DAF086301208CDEA /* Build configuration list for PBXProject "WatchLymacOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F336F1779AB59B322C53D797 /* Debug */,
+				60A8ED00A994A1F799298565 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = CDCCFE0A07C84D2C79BA43DD /* Project object */;
+}

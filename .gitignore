@@ -24,6 +24,8 @@ xcuserdata/
 
 # Packages & Exports (uploaded via GitHub Releases instead)
 *.ipa
+*.dmg
+*.app
 *.dSYM.zip
 *.dSYM
 
