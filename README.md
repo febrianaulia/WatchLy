@@ -14,7 +14,7 @@
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-30D158?style=for-the-badge)](#engineering-highlights)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0)
 
-[Overview](#overview) · [Screenshots](#screenshots) · [Features](#key-features) · [Architecture](#architecture--codebase) · [Getting Started](#getting-started) · [Install IPA](#installing-pre-built-ipa-releases) · [Troubleshooting](#troubleshooting) · [Contributors](#contributors)
+[Overview](#overview) · [Screenshots](#screenshots) · [Features](#key-features) · [Architecture](#architecture--codebase) · [Getting Started](#getting-started) · [Install IPA](#installing-pre-built-ipa-releases) · [Troubleshooting](#troubleshooting)
 
 <br />
 
@@ -303,36 +303,6 @@ You can install either `.ipa` onto your device using:
 | **Video shows an error or won't start** | Tap anywhere on the player screen to reveal the HUD, open the **Server Mirror** menu, and switch between `vidfast.vc`, `vidfast.pro`, and `vidfast.in`, or tap **Reload**. Some networks or DNS blockers restrict specific embed domains. |
 | **Liquid Glass looks frosted instead of clear refraction** | Native `.glassEffect(.clear.interactive())` activates automatically on **iOS / iPadOS 26.0+**. Devices running iOS 17–25 render the built-in dark frosted specular fallback. |
 | **Want to update or clear your TMDB token** | Tap the **Settings (`⚙`)** button in the top-right corner of WatchLy to update your token or reset local watch history. |
-
----
-
-## Contributors
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <a href="https://github.com/febrianaulia">
-        <img src="https://avatars.githubusercontent.com/u/145530942?v=4" width="76" alt="Febrian Aulia" /><br />
-        <sub><b>Febrian Aulia</b></sub>
-      </a><br />
-      <sub>Creator &amp; Maintainer</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://github.com/google-gemini">
-        <img src="https://avatars.githubusercontent.com/u/161781182?v=4" width="76" alt="Google Gemini" /><br />
-        <sub><b>Google Gemini</b></sub>
-      </a><br />
-      <sub>AI Model &amp; Co-Author</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://github.com/google-antigravity">
-        <img src="https://avatars.githubusercontent.com/u/242056456?v=4" width="76" alt="Google Antigravity" /><br />
-        <sub><b>Google Antigravity</b></sub>
-      </a><br />
-      <sub>Agentic AI Partner</sub>
-    </td>
-  </tr>
-</table>
 
 ---
 
