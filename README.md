@@ -160,7 +160,7 @@
 - **Auto-Rotating Hero Billboard**: Cycles featured titles with official transparent TMDB PNG title logos, Top 10 rank badges, Match % scores, top-anchored headroom framing, and one-tap **Play**, **More Info**, and **My List** controls.
 - **Continue Watching & Persistent My List**: Vertical 2:3 cards with progress bars, centered Play controls, and Season/Episode resumption persisted locally in `UserDefaults`.
 - **Netflix-Style Title Detail & Episode Picker**: Single-call `append_to_response=images,credits,videos,recommendations,similar` metadata hydration, cast/director credits, official YouTube trailer links, **Season & Episode Picker** for TV Series, *More Like This*, *Trailers & More*, and *About*.
-- **Indonesian Cinema Spotlight & Instant Search**: Dedicated **Indonesian (`ID`)** filter pill and curated rows for both Indonesian movies and TV series, plus live debounced search with *Top Searches* and category cards.
+- **Indonesian & Anime Catalog Spotlights**: Dedicated **Indonesian (`ID`)** and **Anime (`JP`)** filter pills, Categories menu entries, Search browse cards, and curated horizontal rows for both movies and TV series.
 - **iPhone Orientation Lock (`WatchLy-iPhone`)**: Strictly locks browsing tabs to **Portrait** while automatically rotating and locking the full-screen video player in **Landscape**.
 
 ---
@@ -248,7 +248,7 @@ WatchLy/
 ## Engineering Highlights
 
 - **Zero External Dependencies**: Built 100% on native `SwiftUI`, `AppKit`, `UIKit`, `WebKit`, and `Foundation` — fast clean builds with no CocoaPods or SwiftPM overhead.
-- **Parallel Async Hydration**: `ContentView.loadAllInitialData()` launches 12 `async let` TMDB endpoints concurrently (`trending/all/week`, popular/now playing/top rated/upcoming movies, popular/top rated/on-the-air series, Indonesian movies & series, and genre lists).
+- **Parallel Async Hydration**: `ContentView.loadAllInitialData()` launches 14 `async let` TMDB endpoints concurrently (`trending/all/week`, popular/now playing/top rated/upcoming movies, popular/top rated/on-the-air series, Indonesian movies & series, Japanese Anime movies & series, and genre lists).
 - **Flicker-Free Image Caching**: `CachedImage` combines `NSCache` (`NSImage` on macOS, `UIImage` on iOS/iPadOS) with `URLSession` so scrolling across hundreds of posters renders instantaneously from memory.
 - **Redirect-Safe `WKWebView` Lifecycle**: Tracks `lastRequestedURL` and an explicit `reloadNonce` inside the `Coordinator` rather than comparing `webView.url != url`, preventing SwiftUI HUD state updates from accidentally reloading streams on HTTP redirects.
 

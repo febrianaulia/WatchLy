@@ -621,6 +621,30 @@ final class TMDBService: ObservableObject {
         return try await request(c.url!)
     }
 
+    func animeMovies(page: Int = 1) async throws -> [MediaItem] {
+        var c = URLComponents(string: "https://api.themoviedb.org/3/discover/movie")!
+        c.queryItems = [
+            URLQueryItem(name: "with_genres", value: "16"),
+            URLQueryItem(name: "with_original_language", value: "ja"),
+            URLQueryItem(name: "sort_by", value: "popularity.desc"),
+            URLQueryItem(name: "include_adult", value: "false"),
+            URLQueryItem(name: "page", value: String(page))
+        ]
+        return try await request(c.url!)
+    }
+
+    func animeSeries(page: Int = 1) async throws -> [MediaItem] {
+        var c = URLComponents(string: "https://api.themoviedb.org/3/discover/tv")!
+        c.queryItems = [
+            URLQueryItem(name: "with_genres", value: "16"),
+            URLQueryItem(name: "with_original_language", value: "ja"),
+            URLQueryItem(name: "sort_by", value: "popularity.desc"),
+            URLQueryItem(name: "include_adult", value: "false"),
+            URLQueryItem(name: "page", value: String(page))
+        ]
+        return try await request(c.url!)
+    }
+
     func search(_ query: String) async throws -> [MediaItem] {
         var c = URLComponents(string: "https://api.themoviedb.org/3/search/multi")!
         c.queryItems = [

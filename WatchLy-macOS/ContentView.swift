@@ -43,12 +43,15 @@ struct ContentView: View {
     @State private var onTheAirSeries: [MediaItem] = []
     @State private var indonesianMovies: [MediaItem] = []
     @State private var indonesianSeries: [MediaItem] = []
+    @State private var animeMovies: [MediaItem] = []
+    @State private var animeSeries: [MediaItem] = []
 
     // Genres & Filtered Catalog State
     @State private var movieGenres: [MediaGenre] = []
     @State private var tvGenres: [MediaGenre] = []
     @State private var selectedGenre: MediaGenre?
     @State private var indonesianFilter = false
+    @State private var animeFilter = false
     @State private var filteredItems: [MediaItem] = []
     @State private var categoryPage = 1
     @State private var hasMoreCategory = true
@@ -77,7 +80,7 @@ struct ContentView: View {
     }
 
     private var hasActiveCategoryFilter: Bool {
-        (tab == .movies || tab == .series) && (selectedGenre != nil || indonesianFilter)
+        (tab == .movies || tab == .series) && (selectedGenre != nil || indonesianFilter || animeFilter)
     }
 
     private var headerIsSolid: Bool {
@@ -167,6 +170,7 @@ struct ContentView: View {
                 tab = targetTab
                 selectedGenre = nil
                 indonesianFilter = false
+                animeFilter = false
                 isHeaderScrolled = false
             }
         }
@@ -223,6 +227,7 @@ struct ContentView: View {
                             tab = .home
                             selectedGenre = nil
                             indonesianFilter = false
+                            animeFilter = false
                             isHeaderScrolled = false
                             withAnimation(.easeOut(duration: 0.25)) {
                                 scrollProxy.scrollTo("watchly-top", anchor: .top)
@@ -233,6 +238,7 @@ struct ContentView: View {
                             }
                             selectedGenre = nil
                             indonesianFilter = false
+                            animeFilter = false
                             isHeaderScrolled = false
                             scrollProxy.scrollTo("watchly-top", anchor: .top)
                         }
@@ -253,13 +259,16 @@ struct ContentView: View {
                         onPlayItem: { item in
                             playDirectly(item)
                         },
-                        onPickGenre: { genre, isIndo in
+                        onPickCategory: { pick in
                             withAnimation(.snappy(duration: 0.24)) {
                                 searchPresented = false
                             }
-                            if isIndo {
+                            switch pick {
+                            case .indonesian:
                                 openIndonesianCatalog(for: .movies)
-                            } else if let genre {
+                            case .anime:
+                                openAnimeCatalog(for: .series)
+                            case .genre(let genre):
                                 openGenreCatalog(genre, for: .movies)
                             }
                         },
@@ -457,6 +466,12 @@ struct ContentView: View {
                 Label("Indonesian", systemImage: "sparkles")
             }
 
+            Button {
+                openAnimeCatalog(for: tab == .movies ? .movies : .series)
+            } label: {
+                Label("Anime", systemImage: "star.fill")
+            }
+
             if !movieGenres.isEmpty {
                 Section("Movie Genres") {
                     ForEach(movieGenres) { genre in
@@ -569,6 +584,15 @@ struct ContentView: View {
                 }
             }
 
+            if !animeSeries.isEmpty {
+                LandscapeCarouselRow(
+                    title: "Anime",
+                    badge: "JP",
+                    items: animeSeries,
+                    onPlay: { playDirectly($0) }
+                ) { selectedItem = $0 }
+            }
+
             if !nowPlayingMovies.isEmpty {
                 PosterCarouselRow(title: "Now Playing in Theaters", items: nowPlayingMovies, onPlay: { playDirectly($0) }) {
                     selectedItem = $0
@@ -607,9 +631,13 @@ struct ContentView: View {
             onAll: {
                 selectedGenre = nil
                 indonesianFilter = false
+                animeFilter = false
             },
             onIndonesian: {
                 openIndonesianCatalog(for: .movies)
+            },
+            onAnime: {
+                openAnimeCatalog(for: .series)
             },
             onSelectGenre: { genre in
                 openGenreCatalog(genre, for: .movies)
@@ -656,6 +684,7 @@ struct ContentView: View {
                             withAnimation(.easeOut(duration: 0.2)) {
                                 selectedGenre = nil
                                 indonesianFilter = false
+                                animeFilter = false
                                 filteredItems = []
                             }
                         } label: {
@@ -681,13 +710,18 @@ struct ContentView: View {
                     genres: genres,
                     selectedGenreId: selectedGenre?.id,
                     indonesianActive: indonesianFilter,
+                    animeActive: animeFilter,
                     onAll: {
                         selectedGenre = nil
                         indonesianFilter = false
+                        animeFilter = false
                         filteredItems = []
                     },
                     onIndonesian: {
                         openIndonesianCatalog(for: isSeries ? .series : .movies)
+                    },
+                    onAnime: {
+                        openAnimeCatalog(for: isSeries ? .series : .movies)
                     },
                     onSelectGenre: { genre in
                         openGenreCatalog(genre, for: isSeries ? .series : .movies)
@@ -729,6 +763,9 @@ struct ContentView: View {
                 if !indonesianSeries.isEmpty {
                     LandscapeCarouselRow(title: "Indonesian", badge: "ID", items: indonesianSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
                 }
+                if !animeSeries.isEmpty {
+                    LandscapeCarouselRow(title: "Anime", badge: "JP", items: animeSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
+                }
                 if !topRatedSeries.isEmpty {
                     LandscapeCarouselRow(title: "Critically Acclaimed Series", items: topRatedSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
                 }
@@ -744,6 +781,9 @@ struct ContentView: View {
                 }
                 if !indonesianMovies.isEmpty {
                     LandscapeCarouselRow(title: "Indonesian", badge: "ID", items: indonesianMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
+                }
+                if !animeMovies.isEmpty {
+                    LandscapeCarouselRow(title: "Anime", badge: "JP", items: animeMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
                 }
                 if !nowPlayingMovies.isEmpty {
                     LandscapeCarouselRow(title: "Now Playing in Theaters", items: nowPlayingMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
@@ -761,6 +801,9 @@ struct ContentView: View {
     private func categoryHeaderTitle(isSeries: Bool) -> String {
         if indonesianFilter {
             return "Indonesian"
+        }
+        if animeFilter {
+            return "Anime"
         }
         if let genre = selectedGenre {
             return "\(genre.name) \(isSeries ? "Series" : "Movies")"
@@ -975,6 +1018,16 @@ struct ContentView: View {
         tab = targetTab
         selectedGenre = nil
         indonesianFilter = true
+        animeFilter = false
+        categoryPage = 1
+        Task { await loadFilteredCategory() }
+    }
+
+    private func openAnimeCatalog(for targetTab: WatchLyTab) {
+        tab = targetTab
+        selectedGenre = nil
+        indonesianFilter = false
+        animeFilter = true
         categoryPage = 1
         Task { await loadFilteredCategory() }
     }
@@ -983,6 +1036,7 @@ struct ContentView: View {
         tab = targetTab
         selectedGenre = genre
         indonesianFilter = false
+        animeFilter = false
         categoryPage = 1
         Task { await loadFilteredCategory() }
     }
@@ -1006,6 +1060,8 @@ struct ContentView: View {
         async let sAir = try? tmdb.list("tv/on_the_air")
         async let idMov = try? tmdb.indonesianMovies()
         async let idTv = try? tmdb.indonesianSeries()
+        async let anMov = try? tmdb.animeMovies()
+        async let anTv = try? tmdb.animeSeries()
         async let mGen = try? tmdb.genres(for: "movie")
         async let sGen = try? tmdb.genres(for: "tv")
 
@@ -1020,6 +1076,8 @@ struct ContentView: View {
             onTheAirSeries = await sAir ?? []
             indonesianMovies = await idMov ?? []
             indonesianSeries = await idTv ?? []
+            animeMovies = await anMov ?? []
+            animeSeries = await anTv ?? []
             movieGenres = await mGen ?? []
             tvGenres = await sGen ?? []
             trendingPage = 1
@@ -1042,6 +1100,10 @@ struct ContentView: View {
                 filteredItems = tab == .series
                     ? try await tmdb.indonesianSeries(page: 1)
                     : try await tmdb.indonesianMovies(page: 1)
+            } else if animeFilter {
+                filteredItems = tab == .series
+                    ? try await tmdb.animeSeries(page: 1)
+                    : try await tmdb.animeMovies(page: 1)
             } else if let genre = selectedGenre {
                 filteredItems = try await tmdb.discover(tab == .series ? "tv" : "movie", genreId: genre.id, page: 1)
             }
@@ -1065,6 +1127,10 @@ struct ContentView: View {
                 nextItems = tab == .series
                     ? try await tmdb.indonesianSeries(page: next)
                     : try await tmdb.indonesianMovies(page: next)
+            } else if animeFilter {
+                nextItems = tab == .series
+                    ? try await tmdb.animeSeries(page: next)
+                    : try await tmdb.animeMovies(page: next)
             } else if let genre = selectedGenre {
                 nextItems = try await tmdb.discover(tab == .series ? "tv" : "movie", genreId: genre.id, page: next)
             } else {
@@ -1125,17 +1191,21 @@ private struct HomeGenreRail<Pill: View>: View {
     let genres: [MediaGenre]
     var selectedGenreId: Int? = nil
     var indonesianActive: Bool = false
+    var animeActive: Bool = false
     let onAll: () -> Void
     let onIndonesian: () -> Void
+    let onAnime: () -> Void
     let onSelectGenre: (MediaGenre) -> Void
     @ViewBuilder let pillBuilder: (String, String?, Bool, @escaping () -> Void) -> Pill
 
     var body: some View {
         MacHorizontalArrowScrollView(compactArrows: true) {
             HStack(spacing: 10) {
-                pillBuilder("All", nil, selectedGenreId == nil && !indonesianActive, onAll)
+                pillBuilder("All", nil, selectedGenreId == nil && !indonesianActive && !animeActive, onAll)
 
                 pillBuilder("Indonesian", "sparkles", indonesianActive, onIndonesian)
+
+                pillBuilder("Anime", "star.fill", animeActive, onAnime)
 
                 ForEach(genres) { genre in
                     pillBuilder(genre.name, nil, selectedGenreId == genre.id) {

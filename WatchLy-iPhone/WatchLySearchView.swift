@@ -7,13 +7,19 @@ private enum SearchMediaFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum WatchLyCategoryPick {
+    case indonesian
+    case anime
+    case genre(MediaGenre)
+}
+
 struct WatchLySearchView: View {
     @ObservedObject var tmdb: TMDBService
     let trending: [MediaItem]
     let movieGenres: [MediaGenre]
     let onSelectItem: (MediaItem) -> Void
     let onPlayItem: (MediaItem) -> Void
-    let onPickGenre: (MediaGenre?, Bool) -> Void
+    let onPickCategory: (WatchLyCategoryPick) -> Void
     let onDismiss: () -> Void
 
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -36,15 +42,15 @@ struct WatchLySearchView: View {
         }
     }
 
-    private let moodCards: [(name: String, icon: String, colors: [Color], isIndonesian: Bool, genreName: String?)] = [
-        ("Indonesian", "sparkles", [Color(red: 0.72, green: 0.11, blue: 0.16), Color(red: 0.30, green: 0.05, blue: 0.09)], true, nil),
-        ("Action", "flame.fill", [Color(red: 0.85, green: 0.30, blue: 0.10), Color(red: 0.34, green: 0.08, blue: 0.05)], false, "Action"),
-        ("Sci-Fi", "wand.and.stars", [Color(red: 0.22, green: 0.42, blue: 0.88), Color(red: 0.11, green: 0.12, blue: 0.38)], false, "Science Fiction"),
-        ("Horror", "moon.stars.fill", [Color(red: 0.32, green: 0.10, blue: 0.44), Color(red: 0.10, green: 0.05, blue: 0.16)], false, "Horror"),
-        ("Animation", "paintbrush.fill", [Color(red: 0.82, green: 0.24, blue: 0.56), Color(red: 0.34, green: 0.09, blue: 0.28)], false, "Animation"),
-        ("Comedy", "face.smiling.fill", [Color(red: 0.16, green: 0.58, blue: 0.46), Color(red: 0.06, green: 0.22, blue: 0.20)], false, "Comedy"),
-        ("Drama", "theatermasks.fill", [Color(red: 0.62, green: 0.38, blue: 0.14), Color(red: 0.24, green: 0.14, blue: 0.07)], false, "Drama"),
-        ("Thriller", "bolt.fill", [Color(red: 0.26, green: 0.34, blue: 0.44), Color(red: 0.09, green: 0.12, blue: 0.18)], false, "Thriller")
+    private let moodCards: [(name: String, icon: String, colors: [Color], pick: String?, genreName: String?)] = [
+        ("Indonesian", "sparkles", [Color(red: 0.72, green: 0.11, blue: 0.16), Color(red: 0.30, green: 0.05, blue: 0.09)], "indonesian", nil),
+        ("Anime", "star.fill", [Color(red: 0.82, green: 0.24, blue: 0.56), Color(red: 0.34, green: 0.09, blue: 0.28)], "anime", nil),
+        ("Action", "flame.fill", [Color(red: 0.85, green: 0.30, blue: 0.10), Color(red: 0.34, green: 0.08, blue: 0.05)], nil, "Action"),
+        ("Sci-Fi", "wand.and.stars", [Color(red: 0.22, green: 0.42, blue: 0.88), Color(red: 0.11, green: 0.12, blue: 0.38)], nil, "Science Fiction"),
+        ("Horror", "moon.stars.fill", [Color(red: 0.32, green: 0.10, blue: 0.44), Color(red: 0.10, green: 0.05, blue: 0.16)], nil, "Horror"),
+        ("Comedy", "face.smiling.fill", [Color(red: 0.16, green: 0.58, blue: 0.46), Color(red: 0.06, green: 0.22, blue: 0.20)], nil, "Comedy"),
+        ("Drama", "theatermasks.fill", [Color(red: 0.62, green: 0.38, blue: 0.14), Color(red: 0.24, green: 0.14, blue: 0.07)], nil, "Drama"),
+        ("Thriller", "bolt.fill", [Color(red: 0.26, green: 0.34, blue: 0.44), Color(red: 0.09, green: 0.12, blue: 0.18)], nil, "Thriller")
     ]
 
     var body: some View {
@@ -214,11 +220,13 @@ struct WatchLySearchView: View {
                     ForEach(moodCards, id: \.name) { card in
                         Button {
                             isSearchFocused = false
-                            if card.isIndonesian {
-                                onPickGenre(nil, true)
+                            if card.pick == "indonesian" {
+                                onPickCategory(.indonesian)
+                            } else if card.pick == "anime" {
+                                onPickCategory(.anime)
                             } else if let targetName = card.genreName,
                                       let matched = movieGenres.first(where: { $0.name.localizedCaseInsensitiveContains(targetName) }) {
-                                onPickGenre(matched, false)
+                                onPickCategory(.genre(matched))
                             } else {
                                 query = card.name
                             }
