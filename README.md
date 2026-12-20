@@ -12,6 +12,7 @@
 [![Swift](https://img.shields.io/badge/Swift-5-F05138?style=for-the-badge&logo=swift&logoColor=white)](#architecture--codebase)
 [![SwiftUI](https://img.shields.io/badge/UI-100%25%20SwiftUI-147EFB?style=for-the-badge)](#architecture--codebase)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-30D158?style=for-the-badge)](#engineering-highlights)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](./LICENSE)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.0.0)
 
 [Overview](#overview) · [Screenshots](#screenshots) · [Features](#key-features) · [Architecture](#architecture--codebase) · [Getting Started](#getting-started) · [Install DMG / IPA](#installing-pre-built-releases) · [Troubleshooting](#troubleshooting)
@@ -318,6 +319,12 @@ Signed binaries are published separately from the source tree under [**GitHub Re
 | **Video shows an error or won't start** | Move the mouse (Mac) or tap the screen (iPad/iPhone) to reveal the top HUD, open the **Server Mirror** menu, and switch between `vidfast.vc`, `vidfast.pro`, and `vidfast.in`, or choose **Reload Stream**. |
 | **Liquid Glass looks frosted instead of clear refraction** | Native `.glassEffect(.clear.interactive())` activates automatically on **macOS / iPadOS / iOS 26.0+**. Earlier OS versions render the built-in dark frosted specular fallback. |
 | **Want to update or clear your TMDB token** | Click the **Settings (`⚙`)** button (or press `⌘,` on Mac) to update your token or clear local watch history / My List. |
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for full details.
 
 ---
 
