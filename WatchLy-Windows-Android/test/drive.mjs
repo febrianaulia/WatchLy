@@ -3,6 +3,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 export const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const output = new URL('output/', import.meta.url);
+const ANSWER_WITHIN = 120_000;
+
+export function save(name, picture) {
+  mkdirSync(output, { recursive: true });
+  writeFileSync(new URL(`${name}.png`, output), picture);
+}
 
 export async function connect(port) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -27,6 +33,7 @@ async function open(address) {
   };
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     id += 1;
+    setTimeout(reject, ANSWER_WITHIN, new Error(`The app did not answer ${method} in time`));
     waiting.set(id, (message) => (message.error ? reject(new Error(message.error.message)) : resolve(message.result)));
     socket.send(JSON.stringify({ id, method, params }));
   });
@@ -39,8 +46,7 @@ async function open(address) {
   };
   const screenshot = async (name) => {
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
-    mkdirSync(output, { recursive: true });
-    writeFileSync(new URL(`${name}.png`, output), Buffer.from(data, 'base64'));
+    save(name, Buffer.from(data, 'base64'));
   };
   return { evaluate, screenshot, errors, close: () => socket.close() };
 }

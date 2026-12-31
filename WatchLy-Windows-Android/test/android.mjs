@@ -1,7 +1,7 @@
 // node test/android.mjs <debug apk>. Needs adb and a running emulator or connected device.
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkFlow, connect, pause, tour } from './drive.mjs';
+import { checkFlow, connect, pause, save, tour } from './drive.mjs';
 
 const PACKAGE = 'app.watchly.android';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
@@ -18,6 +18,19 @@ async function back(what, isDone) {
   throw new Error(`Back should ${what}. Before: ${before} After: ${line('window', 'mCurrentFocus')}`);
 }
 
+/// The whole screen, so that anything Android draws over the app is in the picture too
+const screenshot = async (name) => save(name, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 32 * 1024 * 1024 }));
+
+async function attach() {
+  const id = adb('shell', 'pidof', PACKAGE);
+  adb('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${id}`);
+  return { ...(await connect(9334)), screenshot };
+}
+
+function start() {
+  adb('shell', 'am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`, '--es', 'testAPI', 'http://127.0.0.1:8766/3');
+}
+
 const server = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: 'inherit' });
 
 let failure;
@@ -26,14 +39,14 @@ try {
   // Android explains full screen once, in a window that takes the first Back press
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('reverse', 'tcp:8766', 'tcp:8766');
-  adb('shell', 'am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`, '--es', 'testAPI', 'http://127.0.0.1:8766/3');
-  let id = '';
-  for (let attempt = 0; attempt < 30 && !id; attempt += 1) {
-    await pause(1000);
-    id = adb('shell', `pidof ${PACKAGE} || true`);
+  // A tidy status bar for the pictures
+  adb('shell', 'settings', 'put', 'global', 'sysui_demo_allowed', '1');
+  for (const extras of ['enter', 'clock -e hhmm 0941', 'notifications -e visible false', 'battery -e level 100 -e plugged false']) {
+    adb('shell', `am broadcast -a com.android.systemui.demo -e command ${extras}`);
   }
-  adb('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${id}`);
-  const page = await connect(9334);
+  start();
+  await pause(3000);
+  const page = await attach();
   await checkFlow(page, 'android');
   await tour(page, 'android');
 
@@ -42,22 +55,22 @@ try {
   await back('leave the app from Home', () => !line('activity', 'topResumedActivity', 'activities').includes(PACKAGE));
   adb('shell', 'am', 'force-stop', PACKAGE);
   page.close();
-  adb('shell', 'am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`, '--es', 'testAPI', 'http://127.0.0.1:8766/3');
-  await pause(4000);
-  adb('forward', 'tcp:9334', `localabstract:webview_devtools_remote_${adb('shell', 'pidof', PACKAGE)}`);
-  const again = await connect(9334);
+  start();
+  await pause(3000);
+  const again = await attach();
   await pause(4000);
   if (!(await again.evaluate(`Boolean(document.querySelector('.hero'))`))) throw new Error('The token was lost after a restart');
 
   await again.evaluate(`document.querySelector('.hero .button.round').click()`);
   await pause(4000);
   const wide = await again.evaluate('innerWidth > innerHeight');
-  await again.screenshot('android-player');
+  await screenshot('android-player');
   if (!wide) throw new Error('The player should turn to landscape');
   await back('close the player', () => again.evaluate(`!document.querySelector('.player')`));
   console.log('Restart, landscape player, and Back work');
 } catch (error) {
   failure = error;
+  await screenshot('android-at-failure').catch(() => {});
 }
 server.kill();
 if (failure) {
