@@ -74,7 +74,7 @@ main:focus, .dialog:focus, .player:focus, h2:focus { outline: none; }
 @keyframes spin { to { rotate: 1turn; } }
 @keyframes appear { from { opacity: 0; } }
 .center { display: grid; place-items: center; min-height: 160px; }
-.wordmark { background: var(--ribbon); background-clip: text; color: transparent; font-weight: 800; font-size: 17px; letter-spacing: .04em; filter: drop-shadow(0 0 9px rgb(181 146 235 / .55)); }
+.wordmark { background: var(--ribbon); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; font-size: 17px; letter-spacing: .04em; filter: drop-shadow(0 0 9px rgb(181 146 235 / .55)); }
 .app-logo { border-radius: 22%; }
 
 /* Buttons */
@@ -115,7 +115,7 @@ main:focus, .dialog:focus, .player:focus, h2:focus { outline: none; }
 /* Navigation */
 #app { padding-top: var(--titlebar); }
 .nav { position: sticky; top: var(--titlebar); z-index: 10; display: flex; align-items: center; height: calc(var(--nav) + var(--safe-top)); padding: var(--safe-top) var(--side) 0; }
-.nav::before { content: ''; position: absolute; inset: 0 0 -34px; z-index: -1; pointer-events: none; background: linear-gradient(rgb(0 0 0 / .8), rgb(0 0 0 / .66) 60%); backdrop-filter: blur(22px); mask: linear-gradient(#000 calc(100% - 46px), rgb(0 0 0 / .78) calc(100% - 33px), rgb(0 0 0 / .5) calc(100% - 23px), rgb(0 0 0 / .22) calc(100% - 13px), transparent); opacity: 0; transition: opacity .2s; }
+.nav::before { content: ''; position: absolute; inset: 0 0 -34px; z-index: -1; pointer-events: none; background: linear-gradient(rgb(0 0 0 / .8), rgb(0 0 0 / .66) 60%); backdrop-filter: blur(22px); -webkit-mask: linear-gradient(#000 calc(100% - 46px), rgb(0 0 0 / .78) calc(100% - 33px), rgb(0 0 0 / .5) calc(100% - 23px), rgb(0 0 0 / .22) calc(100% - 13px), transparent); mask: linear-gradient(#000 calc(100% - 46px), rgb(0 0 0 / .78) calc(100% - 33px), rgb(0 0 0 / .5) calc(100% - 23px), rgb(0 0 0 / .22) calc(100% - 13px), transparent); opacity: 0; transition: opacity .2s; }
 .nav.is-scrolled::before { opacity: 1; }
 .brand { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-inline-end: 18px; }
 .tabs { display: flex; align-items: center; gap: 2px; }

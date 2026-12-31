@@ -7,8 +7,17 @@ const PACKAGE = 'app.watchly.android';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 30_000, maxBuffer: 32 * 1024 * 1024 }).trim();
 const line = (service, text, ...args) => adb('shell', 'dumpsys', service, ...args).split('\n').find((entry) => entry.includes(text))?.trim() ?? '';
 
+/// The emulator's own launcher is slow enough to be reported as frozen, in a window that covers the app and takes its keys.
+async function clearLauncherWarning() {
+  for (let tries = 0; tries < 5 && line('window', 'mCurrentFocus').includes('Not Responding: com.google.android.apps.nexuslauncher'); tries += 1) {
+    adb('shell', 'am', 'force-stop', 'com.google.android.apps.nexuslauncher');
+    await pause(2000);
+  }
+}
+
 /// Presses Back once and waits for its effect. The state of the screen is part of the error, because the test runs unseen.
 async function back(what, isDone) {
+  await clearLauncherWarning();
   const before = `${line('window', 'mCurrentFocus')} ${line('input_method', 'mInputShown')}`;
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -19,7 +28,10 @@ async function back(what, isDone) {
 }
 
 /// The whole screen, so that anything Android draws over the app is in the picture too
-const screenshot = async (name) => save(name, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 32 * 1024 * 1024, timeout: 30_000 }));
+async function screenshot(name) {
+  await clearLauncherWarning();
+  save(name, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 32 * 1024 * 1024, timeout: 30_000 }));
+}
 
 async function attach() {
   const id = adb('shell', 'pidof', PACKAGE);
@@ -36,8 +48,6 @@ const server = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', impo
 let failure;
 try {
   adb('install', '-r', process.argv[2]);
-  // The emulator's own launcher is slow enough to be reported as frozen, in a window over the app
-  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   // Android explains full screen once, in a window that takes the first Back press
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('reverse', 'tcp:8766', 'tcp:8766');
