@@ -47,22 +47,24 @@ async function open(address) {
 
 /// Checks the main paths, then leaves the app on Home with nothing open.
 export async function checkFlow(page, name) {
-  await page.screenshot(`${name}-start`);
   const source = readFileSync(new URL('flow.js', import.meta.url), 'utf8').replace('export async function run', 'async function run');
-  const seen = await page.evaluate(`(async () => { ${source}\nreturn run(); })()`);
+  const seen = await page.evaluate(`(async () => { ${source}\nreturn run(); })()`).catch(async (error) => {
+    await page.screenshot(`${name}-failed`);
+    throw error;
+  });
   console.log(JSON.stringify(seen, null, 1));
   const failed = Object.entries({
     'saving from the featured card adds a My List row': seen.saveFromHero,
-    'a title opens as a dialog over an inert page': seen.title.label && seen.title.inert && seen.title.rel > 0,
+    'a title opens as a dialog over an inert page': seen.title.label && seen.title.inert && seen.title.related > 0,
     'Escape closes it': seen.escapeCloses,
-    'every tab opens': ['Series', 'Movies', 'New & Popular', 'My List'].every((tab) => seen[tab][1] === tab),
+    'every tab opens': seen.tabs.length === 4,
     'search finds titles': seen.search > 0,
-    'search says when nothing matches': seen.none?.startsWith('Nothing found'),
-    'a genre fills a grid': seen.genre[1] > 0,
-    'the player opens and closes': seen.player[0]?.includes('/player/movie/') && seen.closed,
-    'watched time is saved': /^\d+ of 60m$/.test(seen.watch[0]),
-    'Continue Watching can be cleared': seen.cwGone,
-    'Settings and About open and close': seen.about[1] === 2 && seen.allClosed,
+    'search says when nothing matches': seen.none.startsWith('Nothing found'),
+    'a genre fills a grid': seen.genre > 0,
+    'the player opens and closes': seen.player.includes('/player/movie/') && seen.closed,
+    'watched time is saved': /^\d+ of 60m$/.test(seen.watched),
+    'Continue Watching can be cleared': seen.cleared,
+    'Settings and About open and close': seen.dialogs === 2 && seen.allClosed,
     'no script errors': page.errors.length === 0,
   }).filter(([, passed]) => !passed).map(([check]) => check);
   if (failed.length) throw new Error(`Failed: ${failed.join('; ')} ${page.errors.join(' | ')}`);

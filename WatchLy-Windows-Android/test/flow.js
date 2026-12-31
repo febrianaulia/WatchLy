@@ -1,18 +1,79 @@
 // Drives the main paths of the app against test/server.mjs and returns what it saw
 export async function run() {
-const w=ms=>new Promise(r=>setTimeout(r,ms)); const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const b=(t,root=document)=>[...root.querySelectorAll('button')].find(x=>x.textContent.trim()===t); const out={};
-const key=(k,o={})=>dispatchEvent(new KeyboardEvent('keydown',{key:k,cancelable:true,...o}));
-await w(400); if(b('TMDB Token Only')){b('TMDB Token Only').click(); await w(50); $('input').value='test-token'; b('Connect TMDB').click(); await w(2500);}
-$('.hero .icon-button.outlined').click(); await w(100); out.saveFromHero=$$('.rail h2').some(x=>x.textContent==='My List');
-$$('.rail .card')[1].click(); await w(900); out.title={label:$('.dialog')?.getAttribute('aria-label'),inert:$('#app').inert,eps:$$('.episode').length,rel:$$('.related-card').length,actions:$$('.title-actions button').map(x=>x.getAttribute('aria-label')||x.textContent)};
-key('Escape'); await w(50); out.escapeCloses=!$('.dialog')&&!$('#app').inert;
-for (const [k,t] of [['2','Series'],['3','Movies'],['4','New & Popular'],['5','My List']]) {key(k,{ctrlKey:true}); await w(250); out[t]=[$('.tabs [aria-current]')?.textContent,$('main h1')?.textContent,$$('.rail').length,$$('.grid .card').length];}
-key('f',{ctrlKey:true}); await w(100); const si=$('.search-field input'); out.searchFocus=document.activeElement===si; si.value='dune'; si.dispatchEvent(new Event('input')); await w(900); out.search=$$('.grid .card').length;
-si.value='zzzz'; si.dispatchEvent(new Event('input')); await w(900); out.none=$('.notice h2')?.textContent; key('Escape'); await w(100); out.back=$('.tabs [aria-current]')?.textContent;
-b('Home').click(); await w(200); $$('.tabs button').at(-1).click(); await w(50); out.menu=$$('.menu button').length; b('Action').click(); await w(1200); out.genre=[$('main h1').textContent,$$('.grid .card').length]; scrollTo(0,99999); await w(1500); out.genreMore=$$('.grid .card').length;
-key('Escape'); b('Home')?.click(); await w(200); $('.hero .button.round').click(); await w(3500); out.player=[$('iframe')?.src,$('.player-title')?.textContent,$('.player-cover')?.hidden]; await w(2500); key('Escape'); await w(200); out.closed=!$('.player'); out.watch=[$('.watching-foot span')?.textContent,$('.watched span')?.style.width,$('.rail h2').textContent];
-$('.watching .icon-button').click(); await w(50); out.cwMenu=$$('.menu button').map(x=>x.textContent); b('Remove from Continue Watching').click(); await w(100); out.cwGone=!$('.watching');
-$('.nav .icon-button:last-child').click(); await w(100); out.settings=$$('.sheet h2').map(x=>x.textContent); $('.row-button').click(); await w(100); out.about=[$$('.counts b').map(x=>x.textContent).join(),$$('.dialog').length]; key('Escape'); await w(50); key('Escape'); await w(50); out.allClosed=!$('.dialog');
-return out;
+  const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const one = (selector) => document.querySelector(selector);
+  const all = (selector) => [...document.querySelectorAll(selector)];
+  const named = (text) => all('button').find((button) => button.textContent.trim() === text);
+  const key = (name, options = {}) => dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true, ...options }));
+  const until = async (what, test) => {
+    for (let tries = 0; tries < 200; tries += 1) {
+      const value = test();
+      if (value) return value;
+      await pause(100);
+    }
+    throw new Error(`Waited too long for ${what}. The page says: ${document.body.innerText.slice(0, 300)}`);
+  };
+  const type = (input, text) => { input.value = text; input.dispatchEvent(new Event('input')); };
+  const seen = {};
+
+  await until('the first page', () => named('TMDB Token Only') ?? one('.hero'));
+  if (!one('.hero')) {
+    named('TMDB Token Only').click();
+    one('input').value = 'test-token';
+    named('Connect TMDB').click();
+  }
+  await until('Home', () => one('.hero') && all('.rail').length > 5);
+
+  one('.hero .icon-button.outlined').click();
+  seen.saveFromHero = Boolean(await until('the My List row', () => all('.rail h2').some((heading) => heading.textContent === 'My List')));
+
+  all('.rail .card')[1].click();
+  await until('related titles', () => all('.related-card').length);
+  seen.title = { label: one('.dialog').getAttribute('aria-label'), inert: one('#app').inert, related: all('.related-card').length };
+  key('Escape');
+  seen.escapeCloses = !one('.dialog') && !one('#app').inert;
+
+  seen.tabs = [];
+  for (const [number, tab] of [['2', 'Series'], ['3', 'Movies'], ['4', 'New & Popular'], ['5', 'My List']]) {
+    key(number, { ctrlKey: true });
+    await until(tab, () => one('main h1')?.textContent === tab);
+    seen.tabs.push(tab);
+  }
+
+  key('f', { ctrlKey: true });
+  const search = await until('the search field', () => one('.search-field input'));
+  type(search, 'dune');
+  await until('search results', () => one('.search-results .grid .card') && !one('.search-results h2'));
+  seen.search = all('.grid .card').length;
+  type(search, 'zzzz');
+  seen.none = await until('the empty search', () => one('.notice h2')?.textContent);
+  key('Escape');
+
+  named('Home').click();
+  await until('Home', () => one('.hero'));
+  named('Categories').click();
+  named('Action').click();
+  await until('the Action grid', () => one('.grid .card'));
+  seen.genre = all('.grid .card').length;
+  key('Escape');
+
+  named('Home').click();
+  (await until('Home', () => one('.hero .button.round'))).click();
+  seen.player = (await until('the player', () => one('iframe'))).src;
+  await until('a report from the player', () => JSON.parse(localStorage.getItem('watchly.library.v1')).continueWatching[0]?.durationSeconds);
+  window.watchlyBack();
+  seen.closed = !one('.player');
+  seen.watched = await until('the time label', () => one('.watching-foot span')?.textContent);
+
+  one('.watching .icon-button').click();
+  named('Remove from Continue Watching').click();
+  seen.cleared = !one('.watching');
+
+  one('.nav .icon-button:last-child').click();
+  one('.row-button').click();
+  seen.dialogs = all('.dialog').length;
+  key('Escape');
+  key('Escape');
+  seen.allClosed = !one('.dialog');
+  return seen;
 }

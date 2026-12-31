@@ -36,6 +36,8 @@ export function setPlaying(isPlaying) {
   android?.setPlaying({ isPlaying });
 }
 
+/// Where the video page is opened: directly on Android, through electron/player-frame.js on Windows.
+export const playerFrame = desktop?.playerFrame ?? 'https://vidfast.vc';
 export const toggleFullScreen = desktop ? () => desktop.toggleFullScreen() : null;
 export const onFullScreenChange = (handler) => desktop?.onFullScreenChange(handler);
 export const testAPI = desktop?.testAPI ?? window.watchlyTestAPI ?? (android && (await android.getTestAPI()).url) ?? null;

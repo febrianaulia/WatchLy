@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, net, protocol, safeStorage, screen, shell, 
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const servePlayerFrame = require('./player-frame');
 
 const ROOT = path.join(__dirname, '..', 'www');
 const TITLE_BAR = { color: '#28272a', symbolColor: '#d2d2d2', height: 32 };
@@ -66,7 +67,7 @@ ipcMain.on('playing', (_event, isPlaying) => {
   }, 200);
 });
 
-function createWindow() {
+function createWindow(playerFrame) {
   window = new BrowserWindow({
     width: 1380,
     height: 860,
@@ -79,7 +80,7 @@ function createWindow() {
     titleBarOverlay: TITLE_BAR,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      additionalArguments: testAPI ? [`--watchly-test-api=${testAPI}`] : [],
+      additionalArguments: [`--watchly-player-frame=${playerFrame}`, ...(testAPI ? [`--watchly-test-api=${testAPI}`] : [])],
     },
   });
   window.once('ready-to-show', () => window.show());
@@ -113,7 +114,7 @@ app.on('second-instance', () => {
 });
 app.on('window-all-closed', () => app.quit());
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   app.setAppUserModelId('app.watchly.windows');
   protocol.handle('watchly', (request) => {
@@ -121,5 +122,5 @@ app.whenReady().then(() => {
     if (!file.startsWith(ROOT + path.sep)) return new Response(null, { status: 403 });
     return net.fetch(pathToFileURL(file).href);
   });
-  createWindow();
+  createWindow(await servePlayerFrame());
 });

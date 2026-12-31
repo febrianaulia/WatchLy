@@ -1,9 +1,9 @@
 import * as tmdb from './tmdb.js';
 import * as store from './store.js';
-import { isAndroid, setPlaying, toggleFullScreen, onFullScreenChange, testAPI } from './platform.js';
+import { isAndroid, setPlaying, toggleFullScreen, onFullScreenChange, playerFrame, testAPI } from './platform.js';
 import { h, icon, iconButton, openLayer, wordmark, logoImage, button } from './ui.js';
 
-const HOST = testAPI ? `${new URL(testAPI).origin}/player` : 'https://vidfast.vc';
+const HOST = testAPI ? `${new URL(testAPI).origin}/player` : playerFrame;
 // The app's own bar names the title, so VidFast hides its copy and moves its corner buttons below that bar,
 // and on Android it drops its full-screen button: the player already fills the screen there.
 const OPTIONS = `title=false&serverPickerOffsetY=48&chromecastOffsetY=48${isAndroid ? '&fullscreenButton=false' : ''}`;

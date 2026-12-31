@@ -1,10 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const testAPI = process.argv.find((argument) => argument.startsWith('--watchly-test-api='))?.split('=')[1] ?? null;
+const argument = (name) => process.argv.find((value) => value.startsWith(`--watchly-${name}=`))?.split('=')[1] ?? null;
 
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld('watchlyDesktop', {
-    testAPI,
+    testAPI: argument('test-api'),
+    playerFrame: argument('player-frame'),
     secrets: {
       get: (key) => ipcRenderer.invoke('secret:get', key),
       set: (key, value) => ipcRenderer.invoke('secret:set', key, value),
