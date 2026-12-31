@@ -4,35 +4,22 @@ private enum WatchLyTab: String, CaseIterable, Identifiable {
     case home = "Home"
     case series = "Series"
     case movies = "Movies"
+    case newAndPopular = "New & Popular"
     case myList = "My List"
 
-    var id: String { rawValue }
-
-    var icon: String {
-        switch self {
-        case .home: return "house.fill"
-        case .series: return "tv.fill"
-        case .movies: return "film.fill"
-        case .myList: return "bookmark.fill"
-        }
-    }
-}
-
-private enum MyListFilter: String, CaseIterable, Identifiable {
-    case all = "All"
-    case movies = "Movies"
-    case series = "Series"
     var id: String { rawValue }
 }
 
 struct ContentView: View {
     @StateObject private var tmdb = TMDBService()
-    @StateObject private var store = WatchLyStore()
+    @ObservedObject var store: WatchLyStore
+    @ObservedObject var cloudSync: WatchLyCloudSyncService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var tab: WatchLyTab = .home
-    @State private var myListFilter: MyListFilter = .all
+    @State private var myListFilter: MediaKindFilter = .all
 
-    // Dashboard Catalog Data
     @State private var trending: [MediaItem] = []
     @State private var popularMovies: [MediaItem] = []
     @State private var popularSeries: [MediaItem] = []
@@ -46,70 +33,54 @@ struct ContentView: View {
     @State private var animeMovies: [MediaItem] = []
     @State private var animeSeries: [MediaItem] = []
 
-    // Genres & Filtered Catalog State
+    // Not observed here, so a loading shelf redraws its own row and not the whole page
+    @State private var shelfModel = WatchLyShelfModel()
+
     @State private var movieGenres: [MediaGenre] = []
     @State private var tvGenres: [MediaGenre] = []
-    @State private var selectedGenre: MediaGenre?
-    @State private var indonesianFilter = false
-    @State private var animeFilter = false
-    @State private var filteredItems: [MediaItem] = []
+    @State private var category: WatchLyCategoryPick?
+    @State private var categoryItems: [MediaItem] = []
     @State private var categoryPage = 1
     @State private var hasMoreCategory = true
     @State private var trendingPage = 1
     @State private var canLoadMoreTrending = true
 
-    // Loading & Error States
     @State private var initialLoading = false
     @State private var loadingCategory = false
     @State private var loadingMore = false
+    @State private var loadMoreFailed = false
     @State private var errorMessage: String?
 
-    // UI Presentation, Window & Scroll State (Bool threshold avoids 120fps rebuilds!)
-    @State private var isHeaderScrolled = false
+    @State private var isPageScrolled = false
+    @State private var isSearchScrolled = false
     @State private var isWindowFullScreen = false
-    @State private var searchPresented = false
+    @State private var isSearching = false
+    @State private var searchQuery = ""
     @State private var settingsPresented = false
     @State private var selectedItem: MediaItem?
     @State private var activePlayback: PlaybackTarget?
+    @State private var preview = CardPreviewModel()
 
-    @Namespace private var navNamespace
-
-    private var allGenresCombined: [MediaGenre] {
-        var seen = Set<Int>()
-        return (movieGenres + tvGenres).filter { seen.insert($0.id).inserted }
-    }
-
-    private var hasActiveCategoryFilter: Bool {
-        (tab == .movies || tab == .series) && (selectedGenre != nil || indonesianFilter || animeFilter)
-    }
-
-    private var headerIsSolid: Bool {
-        hasActiveCategoryFilter || tab == .myList || isHeaderScrolled
+    private var isOverlayPresented: Bool {
+        selectedItem != nil || activePlayback != nil
     }
 
     var body: some View {
         ZStack {
             WatchLyMacWindowConfigurator { fullScreen in
-                if isWindowFullScreen != fullScreen {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        isWindowFullScreen = fullScreen
-                    }
-                }
+                isWindowFullScreen = fullScreen
             }
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
 
-            Group {
-                if tmdb.token.isEmpty {
-                    WatchLyOnboardingView(tmdb: tmdb) {
-                        Task { await loadAllInitialData() }
-                    }
-                } else {
-                    mainCatalogShell
+            if tmdb.token.isEmpty {
+                WatchLyOnboardingView(tmdb: tmdb, store: store, cloudSync: cloudSync) {
+                    Task { await loadAllInitialData() }
                 }
+            } else {
+                catalogShell
             }
 
-            // Full-Window Native macOS Video Player Overlay
             if let target = activePlayback {
                 WatchLyPlayerView(
                     target: target,
@@ -124,25 +95,47 @@ struct ContentView: View {
                         )
                     },
                     onClose: {
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            activePlayback = nil
-                        }
+                        animate { activePlayback = nil }
                     }
                 )
-                .ignoresSafeArea()
-                .transition(.opacity)
+                .transition(reduceMotion ? .identity : .opacity)
                 .zIndex(80)
             }
         }
         .background(WatchLyTheme.canvas.ignoresSafeArea())
+        // Scrolling pages draw under the title bar unless something solid covers it
+        .overlay(alignment: .top) {
+            if !isWindowFullScreen {
+                WatchLyTheme.titleBar
+                    .ignoresSafeArea(edges: .top)
+                    .frame(height: 0)
+                    .allowsHitTesting(false)
+            }
+        }
         .preferredColorScheme(.dark)
         .task {
+            store.onLocalChange = {
+                cloudSync.scheduleSync(tmdb: tmdb, store: store)
+            }
+            if cloudSync.isSignedIn {
+                await cloudSync.syncAll(tmdb: tmdb, store: store)
+            }
             if !tmdb.token.isEmpty {
                 await loadAllInitialData()
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, cloudSync.isSignedIn else { return }
+            Task { await cloudSync.syncAll(tmdb: tmdb, store: store) }
+        }
+        .onChange(of: tmdb.token) { _, newToken in
+            if !newToken.isEmpty && trending.isEmpty && !initialLoading {
+                Task { await loadAllInitialData() }
+            }
+        }
+        .onChange(of: isOverlayPresented) { _, _ in preview.dismiss() }
         .sheet(isPresented: $settingsPresented) {
-            WatchLySettingsView(tmdb: tmdb, store: store) {
+            WatchLySettingsView(tmdb: tmdb, store: store, cloudSync: cloudSync) {
                 Task { await loadAllInitialData() }
             }
         }
@@ -151,10 +144,8 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .watchlyOpenSearch)) { _ in
             guard !tmdb.token.isEmpty, activePlayback == nil else { return }
-            withAnimation(.snappy(duration: 0.24, extraBounce: 0.02)) {
-                selectedItem = nil
-                searchPresented = true
-            }
+            selectedItem = nil
+            openSearch()
         }
         .onReceive(NotificationCenter.default.publisher(for: .watchlyRefreshCatalog)) { _ in
             guard !tmdb.token.isEmpty else { return }
@@ -163,841 +154,581 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .watchlySelectTab)) { note in
             guard !tmdb.token.isEmpty, activePlayback == nil,
                   let raw = note.object as? String,
-                  let targetTab = WatchLyTab(rawValue: raw) else { return }
-            withAnimation(.snappy(duration: 0.28, extraBounce: 0.08)) {
-                searchPresented = false
-                selectedItem = nil
-                tab = targetTab
-                selectedGenre = nil
-                indonesianFilter = false
-                animeFilter = false
-                isHeaderScrolled = false
-            }
+                  let target = WatchLyTab(rawValue: raw) else { return }
+            selectedItem = nil
+            select(target)
         }
     }
 
-    // MARK: - Main Native macOS Netflix Shell
-
-    private var mainCatalogShell: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .top) {
-                WatchLyTheme.canvas.ignoresSafeArea()
-
-                ScrollViewReader { scrollProxy in
-                    ZStack(alignment: .top) {
-                        ScrollView(showsIndicators: false) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Color.clear
-                                    .frame(height: 0)
-                                    .id("watchly-top")
-
-                                if initialLoading && trending.isEmpty {
-                                    HomeLoadingSkeleton()
-                                } else if let errorMessage, trending.isEmpty {
-                                    errorStateView(errorMessage)
-                                } else {
-                                    tabContent(viewportSize: geo.size)
-                                }
-                            }
-                            .padding(.bottom, 64)
-                            .background {
-                                GeometryReader { vstackGeo in
-                                    Color.clear.preference(
-                                        key: ScrollOffsetPreferenceKey.self,
-                                        value: max(0, -vstackGeo.frame(in: .named("watchly-scroll")).minY)
-                                    )
-                                }
-                            }
-                        }
-                        .coordinateSpace(name: "watchly-scroll")
-                        .modifier(ScrollThresholdObserver(isScrolled: $isHeaderScrolled))
-                        .onPreferenceChange(ScrollOffsetPreferenceKey.self) { value in
-                            if #available(macOS 15.0, *) { return }
-                            let next = value > 24
-                            if isHeaderScrolled != next {
-                                withAnimation(.easeOut(duration: 0.22)) {
-                                    isHeaderScrolled = next
-                                }
-                            }
-                        }
-                        .ignoresSafeArea(edges: .top)
-
-                        // Pinned Floating Liquid Glass Top Header aligned symmetrically with macOS Traffic Lights
-                        floatingTopBar(viewportWidth: geo.size.width) {
-                            tab = .home
-                            selectedGenre = nil
-                            indonesianFilter = false
-                            animeFilter = false
-                            isHeaderScrolled = false
-                            withAnimation(.easeOut(duration: 0.25)) {
-                                scrollProxy.scrollTo("watchly-top", anchor: .top)
-                            }
-                        } onSelectTab: { picked in
-                            withAnimation(.snappy(duration: 0.28, extraBounce: 0.08)) {
-                                tab = picked
-                            }
-                            selectedGenre = nil
-                            indonesianFilter = false
-                            animeFilter = false
-                            isHeaderScrolled = false
-                            scrollProxy.scrollTo("watchly-top", anchor: .top)
-                        }
-                        .ignoresSafeArea(edges: .top)
-                    }
-                }
-
-                // Dedicated Full Netflix Search Experience Overlay
-                if searchPresented {
-                    WatchLySearchView(
-                        tmdb: tmdb,
-                        trending: trending,
-                        movieGenres: movieGenres,
-                        isFullScreen: isWindowFullScreen,
-                        onSelectItem: { item in
-                            selectedItem = item
-                        },
-                        onPlayItem: { item in
-                            playDirectly(item)
-                        },
-                        onPickCategory: { pick in
-                            withAnimation(.snappy(duration: 0.24)) {
-                                searchPresented = false
-                            }
-                            switch pick {
-                            case .indonesian:
-                                openIndonesianCatalog(for: .movies)
-                            case .anime:
-                                openAnimeCatalog(for: .series)
-                            case .genre(let genre):
-                                openGenreCatalog(genre, for: .movies)
-                            }
-                        },
-                        onDismiss: {
-                            withAnimation(.snappy(duration: 0.22)) {
-                                searchPresented = false
-                            }
-                        }
-                    )
-                    .transition(.opacity.combined(with: .scale(scale: 0.985, anchor: .top)))
-                    .zIndex(50)
-                }
-
-                // Wide & Tall Netflix Cinema Detail Modal Overlay
-                if let detailItem = selectedItem {
-                    WatchLyDetailView(
-                        item: detailItem,
-                        tmdb: tmdb,
-                        store: store,
-                        onPlay: { target in
-                            withAnimation(.easeOut(duration: 0.18)) {
-                                selectedItem = nil
-                            }
-                            activePlayback = target
-                        },
-                        onClose: {
-                            withAnimation(.easeOut(duration: 0.2)) {
-                                selectedItem = nil
-                            }
-                        }
-                    )
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                    .zIndex(60)
-                }
-            }
-            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: selectedItem != nil)
+    private func animate(_ change: () -> Void) {
+        if reduceMotion {
+            change()
+        } else {
+            withAnimation(.easeOut(duration: 0.2), change)
         }
     }
 
-    // MARK: - Floating Transparent-to-Smoke macOS Liquid Glass Header (Symmetrical 3-Zone Layout)
+    // MARK: - Shell
 
-    private func floatingTopBar(
-        viewportWidth: CGFloat,
-        onTapLogo: @escaping () -> Void,
-        onSelectTab: @escaping (WatchLyTab) -> Void
-    ) -> some View {
-        let useCenteredNav = viewportWidth >= 1140
-
-        return VStack(spacing: 0) {
-            ZStack {
-                WatchLyWindowDragSurface()
-
-                WatchLyGlassGroup(spacing: 12) {
-                    ZStack {
-                        // Left Brand Lockup & Right Utility Pills (pixel-aligned to traffic-light centerline y = 22)
-                        HStack(spacing: 16) {
-                            Button(action: onTapLogo) {
-                                WatchLyBrandLockup(
-                                    iconSize: 30,
-                                    fontSize: 17,
-                                    showWordmark: true,
-                                    showGlow: false,
-                                    showSnowSparkles: true,
-                                    showTextShimmer: true
-                                )
-                                .padding(.horizontal, 8)
-                                .frame(height: 36)
-                            }
-                            .buttonStyle(.plain)
-
-                            if !useCenteredNav {
-                                topNavigationPill(onSelectTab: onSelectTab)
-                                    .padding(.leading, 4)
-                            }
-
-                            Spacer(minLength: 12)
-
-                            HStack(spacing: 10) {
-                                Button {
-                                    withAnimation(.snappy(duration: 0.26, extraBounce: 0.02)) {
-                                        searchPresented = true
-                                    }
-                                } label: {
-                                    HStack(spacing: 7) {
-                                        Image(systemName: "magnifyingglass")
-                                            .font(.system(size: 13, weight: .bold))
-                                        Text("Search")
-                                            .font(.system(size: 13, weight: .semibold))
-                                        Text("⌘F")
-                                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                            .foregroundStyle(.white.opacity(0.48))
-                                            .padding(.leading, 1)
-                                    }
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 14)
-                                    .frame(height: 36)
-                                    .watchLyLiquidGlass(.controlClear, in: Capsule())
-                                }
-                                .buttonStyle(CinemaCardButtonStyle())
-                                .help("Search Catalog (⌘F)")
-
-                                Button { settingsPresented = true } label: {
-                                    Image(systemName: "gearshape.fill")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 36, height: 36)
-                                        .watchLyLiquidGlass(.controlClear, in: Circle())
-                                }
-                                .buttonStyle(CinemaCardButtonStyle())
-                                .help("Settings (⌘,)")
-                            }
-                        }
-
-                        // Dead-Center Symmetrical Liquid Glass Navigation Pill
-                        if useCenteredNav {
-                            topNavigationPill(onSelectTab: onSelectTab)
-                        }
-                    }
-                }
-                .padding(.leading, isWindowFullScreen ? 24 : 96)
-                .padding(.trailing, 24)
-            }
-            .frame(height: 52)
-            .background {
-                // Dedicated Smoky Cinema Header Bar (always readable, zero clutter behind controls)
-                ZStack {
-                    LinearGradient(
-                        stops: [
-                            .init(color: WatchLyTheme.canvas.opacity(headerIsSolid ? 0.98 : 0.94), location: 0.0),
-                            .init(color: Color(red: 0.055, green: 0.055, blue: 0.072).opacity(headerIsSolid ? 0.95 : 0.86), location: 0.72),
-                            .init(color: WatchLyTheme.canvas.opacity(headerIsSolid ? 0.92 : 0.76), location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-            }
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(.white.opacity(headerIsSolid ? 0.08 : 0.04))
-                    .frame(height: 0.5)
-            }
-
-            // Soft downward smoke vignette blending smoothly into the Hero banner below
-            LinearGradient(
-                stops: [
-                    .init(color: WatchLyTheme.canvas.opacity(headerIsSolid ? 0.78 : 0.52), location: 0.0),
-                    .init(color: WatchLyTheme.canvas.opacity(headerIsSolid ? 0.34 : 0.16), location: 0.55),
-                    .init(color: .clear, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 24)
-            .allowsHitTesting(false)
-        }
-    }
-
-    private func topNavigationPill(onSelectTab: @escaping (WatchLyTab) -> Void) -> some View {
-        HStack(spacing: 2) {
-            ForEach(WatchLyTab.allCases) { item in
-                let isSelected = tab == item
-                Button { onSelectTab(item) } label: {
-                    Text(item.rawValue)
-                        .font(.system(size: 13.5, weight: isSelected ? .bold : .medium))
-                        .foregroundStyle(isSelected ? .white : .white.opacity(0.80))
-                        .padding(.horizontal, 15)
-                        .frame(height: 32)
-                        .background {
-                            if isSelected {
-                                Capsule()
-                                    .fill(.white.opacity(0.22))
-                                    .matchedGeometryEffect(id: "nav-indicator", in: navNamespace)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-
-            categoriesDropdownMenu
-                .padding(.horizontal, 14)
-                .frame(height: 32)
-        }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 3)
-        .watchLyLiquidGlass(.dockClear, in: Capsule())
-    }
-
-    private var categoriesDropdownMenu: some View {
-        Menu {
-            Button("Indonesian") {
-                openIndonesianCatalog(for: tab == .series ? .series : .movies)
-            }
-
-            Button("Anime") {
-                openAnimeCatalog(for: tab == .movies ? .movies : .series)
-            }
-
-            if !movieGenres.isEmpty {
-                Section("Movie Genres") {
-                    ForEach(movieGenres) { genre in
-                        Button(genre.name) {
-                            openGenreCatalog(genre, for: .movies)
-                        }
-                    }
-                }
-            }
-
-            if !tvGenres.isEmpty {
-                Section("Series Genres") {
-                    ForEach(tvGenres) { genre in
-                        Button(genre.name) {
-                            openGenreCatalog(genre, for: .series)
-                        }
-                    }
-                }
-            }
-        } label: {
-            (Text("Categories ") + Text(Image(systemName: "chevron.down")).font(.system(size: 9.5, weight: .bold)))
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.84))
-        }
-        .tint(.white)
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-    }
-
-    // MARK: - Tab Content Router
-
-    @ViewBuilder
-    private func tabContent(viewportSize: CGSize) -> some View {
-        switch tab {
-        case .home:
-            homeContent(viewportSize: viewportSize)
-        case .movies:
-            moviesOrSeriesContent(isSeries: false, viewportSize: viewportSize)
-        case .series:
-            moviesOrSeriesContent(isSeries: true, viewportSize: viewportSize)
-        case .myList:
-            myListContent()
-        }
-    }
-
-    // MARK: - Home Tab
-
-    private func homeContent(viewportSize: CGSize) -> some View {
-        VStack(alignment: .leading, spacing: 34) {
-            WatchLyHeroView(
-                items: trending,
-                genres: allGenresCombined,
-                viewportSize: viewportSize,
-                tmdb: tmdb,
-                store: store,
-                isAutoSlidePaused: searchPresented || selectedItem != nil || activePlayback != nil || settingsPresented,
-                onPlay: { playDirectly($0) },
-                onMoreInfo: { selectedItem = $0 }
-            )
-            .padding(.top, 52)
-
-            quickGenreStrip
-
-            if !store.continueWatching.isEmpty {
-                ContinueWatchingRow(
-                    entries: store.continueWatching,
-                    onResume: { entry in
-                        activePlayback = entry.playbackTarget
-                    },
-                    onInfo: { selectedItem = $0 },
-                    onRemove: { entry in
-                        withAnimation(.easeOut(duration: 0.22)) {
-                            store.removeFromContinueWatching(entry)
-                        }
-                    }
-                )
-            }
-
-            if !trending.isEmpty {
-                LandscapeCarouselRow(
-                    title: "Trending Now",
-                    badge: "HOT",
-                    items: trending,
-                    canLoadMore: canLoadMoreTrending,
-                    isLoadingMore: loadingMore,
-                    onLoadMore: { Task { await loadMoreTrending() } },
-                    onPlay: { playDirectly($0) }
-                ) { selectedItem = $0 }
-            }
-
-            if !popularMovies.isEmpty {
-                Top10CarouselRow(title: "Top 10 Movies Today", items: popularMovies, onPlay: { playDirectly($0) }) {
-                    selectedItem = $0
-                }
-            }
-
-            if !indonesianMovies.isEmpty {
-                LandscapeCarouselRow(
-                    title: "Indonesian",
-                    badge: "ID",
-                    items: indonesianMovies,
-                    onPlay: { playDirectly($0) }
-                ) { selectedItem = $0 }
-            }
-
-            if !popularSeries.isEmpty {
-                Top10CarouselRow(title: "Top 10 TV Series Today", items: popularSeries, onPlay: { playDirectly($0) }) {
-                    selectedItem = $0
-                }
-            }
-
-            if !animeSeries.isEmpty {
-                LandscapeCarouselRow(
-                    title: "Anime",
-                    badge: "JP",
-                    items: animeSeries,
-                    onPlay: { playDirectly($0) }
-                ) { selectedItem = $0 }
-            }
-
-            if !nowPlayingMovies.isEmpty {
-                PosterCarouselRow(title: "Now Playing in Theaters", items: nowPlayingMovies, onPlay: { playDirectly($0) }) {
-                    selectedItem = $0
-                }
-            }
-
-            if !topRatedSeries.isEmpty {
-                LandscapeCarouselRow(title: "Binge-Worthy TV Series", items: topRatedSeries, onPlay: { playDirectly($0) }) {
-                    selectedItem = $0
-                }
-            }
-
-            if !topRatedMovies.isEmpty {
-                PosterCarouselRow(title: "Critically Acclaimed Movies", items: topRatedMovies, onPlay: { playDirectly($0) }) {
-                    selectedItem = $0
-                }
-            }
-
-            if !upcomingMovies.isEmpty {
-                PosterCarouselRow(title: "Coming Soon", items: upcomingMovies, onPlay: { playDirectly($0) }) {
-                    selectedItem = $0
-                }
-            }
-
-            if !store.myList.isEmpty {
-                PosterCarouselRow(title: "My List", items: store.myList, onPlay: { playDirectly($0) }) {
-                    selectedItem = $0
-                }
-            }
-        }
-    }
-
-    private var quickGenreStrip: some View {
-        HomeGenreRail(
-            genres: movieGenres,
-            onAll: {
-                selectedGenre = nil
-                indonesianFilter = false
-                animeFilter = false
-            },
-            onIndonesian: {
-                openIndonesianCatalog(for: .movies)
-            },
-            onAnime: {
-                openAnimeCatalog(for: .series)
-            },
-            onSelectGenre: { genre in
-                openGenreCatalog(genre, for: .movies)
-            },
-            pillBuilder: { title, icon, active, action in
-                genrePill(title, icon: icon, active: active, action: action)
-            }
+    private func makeContext(width: CGFloat) -> WatchLyCatalogContext {
+        WatchLyCatalogContext(
+            tmdb: tmdb,
+            store: store,
+            preview: preview,
+            metrics: WatchLyGridMetrics(width: width),
+            flags: WatchLyCatalogFlags(
+                topTen: Set((popularMovies.prefix(10) + popularSeries.prefix(10)).map(\.key)),
+                airingThisWeek: Set(onTheAirSeries.map(\.key))
+            ),
+            genreNames: Dictionary(
+                (movieGenres + tvGenres).map { ($0.id, $0.name) },
+                uniquingKeysWith: { first, _ in first }
+            ),
+            play: { playDirectly($0) },
+            showDetails: { item in animate { selectedItem = item } }
         )
     }
 
-    // MARK: - Movies & Series Tabs
+    private var catalogShell: some View {
+        GeometryReader { geo in
+            let context = makeContext(width: geo.size.width)
 
-    private func moviesOrSeriesContent(isSeries: Bool, viewportSize: CGSize) -> some View {
-        let heroPool = isSeries ? popularSeries : popularMovies
-        let genres = isSeries ? tvGenres : movieGenres
-        let hPad: CGFloat = 36
+            ZStack(alignment: .top) {
+                Group {
+                    page(context: context, viewport: geo.size)
+                        .disabled(isSearching)
+                        // Hiding alone leaves the scroll view's children readable, so they are collapsed first
+                        .accessibilityElement(children: isSearching ? .ignore : .contain)
+                        .accessibilityHidden(isSearching)
 
-        return VStack(alignment: .leading, spacing: 28) {
-            if !hasActiveCategoryFilter {
-                WatchLyHeroView(
-                    items: heroPool,
-                    genres: genres,
-                    viewportSize: viewportSize,
-                    tmdb: tmdb,
-                    store: store,
-                    isAutoSlidePaused: searchPresented || selectedItem != nil || activePlayback != nil || settingsPresented,
-                    onPlay: { playDirectly($0) },
-                    onMoreInfo: { selectedItem = $0 }
-                )
-                .padding(.top, 52)
-            } else {
-                Spacer().frame(height: 92)
-            }
-
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .center, spacing: 12) {
-                    Text(categoryHeaderTitle(isSeries: isSeries))
-                        .font(.system(size: 30, weight: .bold, design: .default))
-                        .tracking(-0.5)
-                        .foregroundStyle(.white)
-
-                    if hasActiveCategoryFilter {
-                        Button {
-                            withAnimation(.easeOut(duration: 0.2)) {
-                                selectedGenre = nil
-                                indonesianFilter = false
-                                animeFilter = false
-                                filteredItems = []
+                    if isSearching {
+                        WatchLySearchView(
+                            query: $searchQuery,
+                            isScrolled: $isSearchScrolled,
+                            trending: trending,
+                            movieGenres: movieGenres,
+                            context: context,
+                            onPickCategory: { pick in
+                                closeSearch()
+                                open(pick, in: pick == .anime ? .series : .movies)
                             }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 11, weight: .bold))
-                                Text("Clear")
-                                    .font(.system(size: 12.5, weight: .bold))
-                            }
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
-                            .frame(height: 30)
-                            .background(WatchLyTheme.netflixRed, in: Capsule())
+                        )
+                        .transition(reduceMotion ? .identity : .opacity)
+                    }
+
+                    TopNavBar(
+                        selectedTab: isSearching ? nil : tab,
+                        metrics: context.metrics,
+                        isSmoky: isSearching ? isSearchScrolled : isPageScrolled,
+                        isSearching: isSearching,
+                        respondsToEscape: !isOverlayPresented,
+                        query: $searchQuery,
+                        onSelect: { select($0) },
+                        onOpenSearch: { openSearch() },
+                        onCloseSearch: { closeSearch() },
+                        onOpenSettings: { settingsPresented = true },
+                        categories: { categoryMenuItems }
+                    )
+
+                    CardPreviewLayer(
+                        model: preview,
+                        context: context,
+                        onResume: { activePlayback = $0.playbackTarget },
+                        onRemove: { entry in animate { store.removeFromContinueWatching(entry) } }
+                    )
+                }
+                .disabled(isOverlayPresented)
+                .environment(\.watchLyIsInert, isOverlayPresented || isSearching)
+                .accessibilityHidden(isOverlayPresented)
+
+                if let item = selectedItem {
+                    WatchLyDetailView(
+                        item: item,
+                        viewport: geo.size,
+                        context: context,
+                        store: store,
+                        onPlay: { target in
+                            selectedItem = nil
+                            activePlayback = target
+                        },
+                        onClose: {
+                            animate { selectedItem = nil }
                         }
-                        .buttonStyle(CinemaCardButtonStyle())
-                    }
-
-                    Spacer()
+                    )
+                    .transition(reduceMotion ? .identity : .opacity)
+                    .zIndex(60)
                 }
-                .padding(.horizontal, hPad)
-
-                HomeGenreRail(
-                    genres: genres,
-                    selectedGenreId: selectedGenre?.id,
-                    indonesianActive: indonesianFilter,
-                    animeActive: animeFilter,
-                    onAll: {
-                        selectedGenre = nil
-                        indonesianFilter = false
-                        animeFilter = false
-                        filteredItems = []
-                    },
-                    onIndonesian: {
-                        openIndonesianCatalog(for: isSeries ? .series : .movies)
-                    },
-                    onAnime: {
-                        openAnimeCatalog(for: isSeries ? .series : .movies)
-                    },
-                    onSelectGenre: { genre in
-                        openGenreCatalog(genre, for: isSeries ? .series : .movies)
-                    },
-                    pillBuilder: { title, icon, active, action in
-                        genrePill(title, icon: icon, active: active, action: action)
-                    }
+            }
+            .coordinateSpace(name: WatchLyCatalogContext.shellSpace)
+            .onContinuousHover(coordinateSpace: .named(WatchLyCatalogContext.shellSpace)) { phase in
+                if case .active(let point) = phase {
+                    preview.pointerMoved(to: point)
+                } else {
+                    preview.pointerMoved(to: nil)
+                }
+            }
+            .onChange(of: geo.size, initial: true) { _, size in
+                let side = context.metrics.sidePadding - 2
+                preview.bounds = CGRect(
+                    x: side,
+                    y: WatchLyTheme.navHeight,
+                    width: size.width - side * 2,
+                    height: size.height - WatchLyTheme.navHeight - 12
                 )
             }
-
-            if hasActiveCategoryFilter {
-                if loadingCategory {
-                    ProgressView()
-                        .tint(WatchLyTheme.netflixRed)
-                        .scaleEffect(1.2)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 80)
-                } else if let errorMessage {
-                    errorStateView(errorMessage)
-                } else if filteredItems.isEmpty {
-                    Text("No titles found in this category.")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(WatchLyTheme.textMuted)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 70)
-                } else {
-                    CatalogPosterGrid(
-                        items: filteredItems,
-                        canLoadMore: hasMoreCategory,
-                        isLoadingMore: loadingMore,
-                        onLoadMore: { Task { await loadMoreCategory() } },
-                        onPlay: { playDirectly($0) }
-                    ) { selectedItem = $0 }
-                }
-            } else if isSeries {
-                if !popularSeries.isEmpty {
-                    Top10CarouselRow(title: "Top 10 TV Series Today", items: popularSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !indonesianSeries.isEmpty {
-                    LandscapeCarouselRow(title: "Indonesian", badge: "ID", items: indonesianSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !animeSeries.isEmpty {
-                    LandscapeCarouselRow(title: "Anime", badge: "JP", items: animeSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !topRatedSeries.isEmpty {
-                    LandscapeCarouselRow(title: "Critically Acclaimed Series", items: topRatedSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !onTheAirSeries.isEmpty {
-                    PosterCarouselRow(title: "Currently Airing", items: onTheAirSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !popularSeries.isEmpty {
-                    PosterCarouselRow(title: "Popular Series", items: popularSeries, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-            } else {
-                if !popularMovies.isEmpty {
-                    Top10CarouselRow(title: "Top 10 Movies Today", items: popularMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !indonesianMovies.isEmpty {
-                    LandscapeCarouselRow(title: "Indonesian", badge: "ID", items: indonesianMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !animeMovies.isEmpty {
-                    LandscapeCarouselRow(title: "Anime", badge: "JP", items: animeMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !nowPlayingMovies.isEmpty {
-                    LandscapeCarouselRow(title: "Now Playing in Theaters", items: nowPlayingMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !topRatedMovies.isEmpty {
-                    PosterCarouselRow(title: "Critically Acclaimed Movies", items: topRatedMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-                if !upcomingMovies.isEmpty {
-                    PosterCarouselRow(title: "Coming Soon", items: upcomingMovies, onPlay: { playDirectly($0) }) { selectedItem = $0 }
-                }
-            }
         }
     }
 
-    private func categoryHeaderTitle(isSeries: Bool) -> String {
-        if indonesianFilter {
-            return "Indonesian"
-        }
-        if animeFilter {
-            return "Anime"
-        }
-        if let genre = selectedGenre {
-            return "\(genre.name) \(isSeries ? "Series" : "Movies")"
-        }
-        return isSeries ? "TV Series" : "Movies"
-    }
+    private func page(context: WatchLyCatalogContext, viewport: CGSize) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear
+                        .frame(height: 0)
+                        .id("watchly-top")
 
-    // MARK: - My List Tab
-
-    private func myListContent() -> some View {
-        let hPad: CGFloat = 36
-        let displayed: [MediaItem] = {
-            switch myListFilter {
-            case .all: return store.myList
-            case .movies: return store.myList.filter { !$0.isTV }
-            case .series: return store.myList.filter { $0.isTV }
-            }
-        }()
-
-        return VStack(alignment: .leading, spacing: 26) {
-            Spacer().frame(height: 92)
-
-            HStack(alignment: .center, spacing: 12) {
-                Text("My List")
-                    .font(.system(size: 32, weight: .bold, design: .default))
-                    .tracking(-0.6)
-                    .foregroundStyle(.white)
-
-                if !store.myList.isEmpty {
-                    Text("\(store.myList.count)")
-                        .font(.system(size: 12.5, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 3.5)
-                        .background(WatchLyTheme.surfaceElevated, in: Capsule())
-                }
-
-                Spacer()
-
-                if !store.myList.isEmpty {
-                    myListFilterPills
-                }
-            }
-            .padding(.horizontal, hPad)
-
-            if store.myList.isEmpty {
-                VStack(spacing: 16) {
-                    Image("WatchLyLogo")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 68, height: 68)
-                        .opacity(0.88)
-
-                    Text("Your WatchLy list is empty")
-                        .font(.system(size: 22, weight: .bold, design: .default))
-                        .tracking(-0.3)
-                        .foregroundStyle(.white)
-
-                    Text("Click + My List on any movie or TV series to save it here for quick access.")
-                        .font(.system(size: 15))
-                        .foregroundStyle(WatchLyTheme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 420)
-
-                    Button {
-                        withAnimation { tab = .home }
-                    } label: {
-                        Text("Explore Trending Titles")
-                            .font(.system(size: 14.5, weight: .bold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 24)
-                            .frame(height: 44)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    if initialLoading && trending.isEmpty {
+                        HomeLoadingSkeleton(metrics: context.metrics, heroHeight: max(400, viewport.height - 230))
+                    } else if let errorMessage, trending.isEmpty {
+                        errorState(errorMessage) { await loadAllInitialData() }
+                            .padding(.top, WatchLyTheme.navHeight)
+                    } else {
+                        tabContent(context: context, viewportHeight: viewport.height)
                     }
-                    .buttonStyle(CinemaCardButtonStyle())
-                    .watchLyHoverLift()
-                    .padding(.top, 4)
+                }
+                .padding(.bottom, 64)
+                .scrollThresholdMarker()
+            }
+            .modifier(ScrollThresholdObserver(isScrolled: $isPageScrolled))
+            .onChange(of: tab) { _, _ in proxy.scrollTo("watchly-top", anchor: .top) }
+            .onChange(of: category) { _, _ in
+                proxy.scrollTo("watchly-top", anchor: .top)
+                loadMoreFailed = false
+            }
+        }
+    }
+
+    private func select(_ target: WatchLyTab) {
+        closeSearch()
+        preview.dismiss()
+        animate {
+            tab = target
+            category = nil
+        }
+    }
+
+    private func openSearch() {
+        preview.dismiss()
+        animate { isSearching = true }
+    }
+
+    private func closeSearch() {
+        guard isSearching else { return }
+        preview.dismiss()
+        animate {
+            isSearching = false
+            searchQuery = ""
+        }
+        isSearchScrolled = false
+    }
+
+    // MARK: - Category Menus
+
+    @ViewBuilder
+    private var categoryMenuItems: some View {
+        Section("Movies") {
+            Button("Indonesian Movies") { open(.indonesian, in: .movies) }
+            Button("Anime Movies") { open(.anime, in: .movies) }
+            ForEach(movieGenres) { genre in
+                Button(genre.name) { open(.genre(genre), in: .movies) }
+            }
+        }
+        Section("Series") {
+            Button("Indonesian Series") { open(.indonesian, in: .series) }
+            Button("Anime Series") { open(.anime, in: .series) }
+            ForEach(tvGenres) { genre in
+                Button(genre.name) { open(.genre(genre), in: .series) }
+            }
+        }
+    }
+
+    private func titleRow(for target: WatchLyTab) -> some View {
+        let genres = target == .series ? tvGenres : movieGenres
+
+        return HStack(spacing: 15) {
+            Text(target.rawValue)
+                .watchLyFont(size: 21, weight: .semibold, relativeTo: .title2)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+
+            Menu {
+                if category != nil {
+                    Button("All \(target.rawValue)") { animate { category = nil } }
+                    Divider()
+                }
+                Button("Indonesian") { open(.indonesian, in: target) }
+                Button("Anime") { open(.anime, in: target) }
+                Divider()
+                ForEach(genres) { genre in
+                    Button(genre.name) { open(.genre(genre), in: target) }
+                }
+            } label: {
+                HStack(spacing: 13) {
+                    Text(category?.title ?? "Genre")
+                        .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                    MenuArrow()
+                        .frame(width: MenuArrow.size.width, height: MenuArrow.size.height)
+                }
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                // Translucent white, because this capsule sits on the hero tint where a fixed grey drops under 3:1
+                .overlay(Capsule().strokeBorder(.white.opacity(0.45), lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(WatchLyControlStyle(cornerRadius: 17))
+            .fixedSize()
+            .accessibilityLabel("Genre")
+            .accessibilityValue(category?.title ?? "All")
+
+            if category != nil {
+                Button {
+                    animate { category = nil }
+                } label: {
+                    Text("Clear genre")
+                        .watchLyFont(size: 14, weight: .medium, relativeTo: .subheadline)
+                        .foregroundStyle(WatchLyTheme.textSecondary)
+                        .underline()
+                        .frame(height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(WatchLyControlStyle())
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 11)
+        .padding(.bottom, 6)
+    }
+
+    // MARK: - Tab Content
+
+    @ViewBuilder
+    private func tabContent(context: WatchLyCatalogContext, viewportHeight: CGFloat) -> some View {
+        switch tab {
+        case .home:
+            homeContent(context: context, viewportHeight: viewportHeight)
+        case .series, .movies:
+            if let category {
+                categoryContent(category, context: context)
+            } else {
+                libraryContent(for: tab, context: context, viewportHeight: viewportHeight)
+            }
+        case .newAndPopular:
+            newAndPopularContent(context: context)
+        case .myList:
+            myListContent(context: context)
+        }
+    }
+
+    private func hero(
+        _ items: [MediaItem],
+        rankMode: WatchLyHeroRankMode,
+        context: WatchLyCatalogContext,
+        viewportHeight: CGFloat,
+        titleTab: WatchLyTab? = nil
+    ) -> some View {
+        WatchLyHeroView(
+            items: items,
+            context: context,
+            rankMode: rankMode,
+            viewportHeight: viewportHeight,
+            isAutoSlidePaused: isSearching || isOverlayPresented || settingsPresented,
+            store: store
+        ) {
+            if let titleTab { titleRow(for: titleTab) }
+        }
+        .id(rankMode)
+    }
+
+    private func rails<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        LazyVStack(alignment: .leading, spacing: 26, content: content)
+            .padding(.top, 34)
+    }
+
+    @ViewBuilder
+    private func rail(_ title: String, _ items: [MediaItem], _ context: WatchLyCatalogContext) -> some View {
+        if !items.isEmpty {
+            ArtworkRail(title: title, items: items, context: context)
+        }
+    }
+
+    @ViewBuilder
+    private func topTen(
+        _ title: String,
+        _ items: [MediaItem],
+        _ context: WatchLyCatalogContext,
+        filled: Bool = false
+    ) -> some View {
+        if !items.isEmpty {
+            TopTenRail(title: title, items: items, context: context, hasFilledNumerals: filled)
+        }
+    }
+
+    @ViewBuilder
+    private func continueWatching(_ entries: [WatchProgress], _ context: WatchLyCatalogContext) -> some View {
+        if !entries.isEmpty {
+            ContinueWatchingRail(
+                entries: entries,
+                context: context,
+                onResume: { activePlayback = $0.playbackTarget },
+                onRemove: { entry in animate { store.removeFromContinueWatching(entry) } }
+            )
+        }
+    }
+
+    private func homeContent(context: WatchLyCatalogContext, viewportHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            hero(trending, rankMode: .weeklyTrending, context: context, viewportHeight: viewportHeight)
+
+            rails {
+                continueWatching(store.continueWatching, context)
+
+                if !trending.isEmpty {
+                    ArtworkRail(
+                        title: "Trending Now",
+                        items: trending,
+                        context: context,
+                        loadMoreFailed: loadMoreFailed,
+                        onLoadMore: canLoadMoreTrending ? { Task { await loadMoreTrending() } } : nil
+                    )
+                }
+
+                topTen("Top 10 Movies Today", popularMovies, context)
+                rail("My List", store.myList, context)
+                rail("Indonesian Movies", indonesianMovies, context)
+                rail("Top Rated Series", topRatedSeries, context)
+                topTen("Top 10 Series Today", popularSeries, context)
+                rail("Anime", animeSeries, context)
+                rail("Now Playing in Theaters", nowPlayingMovies, context)
+                rail("Top Rated Movies", topRatedMovies, context)
+                rail("Airing This Week", onTheAirSeries, contextWithoutAiringRibbon(context))
+                rail("Indonesian Series", indonesianSeries, context)
+                rail("Anime Movies", animeMovies, context)
+                rail("Coming Soon", unreleasedMovies, context)
+
+                ForEach(WatchLyShelf.home) { shelf in
+                    ShelfRail(shelf: shelf, context: context, model: shelfModel)
+                }
+            }
+        }
+    }
+
+    private func libraryContent(
+        for target: WatchLyTab,
+        context: WatchLyCatalogContext,
+        viewportHeight: CGFloat
+    ) -> some View {
+        let isSeries = target == .series
+
+        return VStack(alignment: .leading, spacing: 0) {
+            hero(
+                isSeries ? popularSeries : popularMovies,
+                rankMode: isSeries ? .popularSeries : .popularMovies,
+                context: context,
+                viewportHeight: viewportHeight,
+                titleTab: target
+            )
+
+            rails {
+                continueWatching(store.continueWatching.filter { $0.item.isTV == isSeries }, context)
+
+                if isSeries {
+                    rail("Airing This Week", onTheAirSeries, contextWithoutAiringRibbon(context))
+                    topTen("Top 10 Series Today", popularSeries, context)
+                    rail("Indonesian Series", indonesianSeries, context)
+                    rail("Anime Series", animeSeries, context)
+                    rail("Top Rated Series", topRatedSeries, context)
+                    rail("Popular Series", Array(popularSeries.dropFirst(10)), context)
+                } else {
+                    rail("Now Playing in Theaters", nowPlayingMovies, context)
+                    topTen("Top 10 Movies Today", popularMovies, context)
+                    rail("Indonesian Movies", indonesianMovies, context)
+                    rail("Anime Movies", animeMovies, context)
+                    rail("Top Rated Movies", topRatedMovies, context)
+                    rail("Popular Movies", Array(popularMovies.dropFirst(10)), context)
+                }
+            }
+        }
+    }
+
+    private func newAndPopularContent(context: WatchLyCatalogContext) -> some View {
+        rails {
+            topTen("Top 10 Movies Today", popularMovies, context, filled: true)
+            topTen("Top 10 Series Today", popularSeries, context, filled: true)
+            rail("Now Playing in Theaters", nowPlayingMovies, context)
+            rail("Airing This Week", onTheAirSeries, contextWithoutAiringRibbon(context))
+            rail("Coming Soon", unreleasedMovies, context)
+        }
+        .padding(.top, WatchLyTheme.navHeight)
+    }
+
+    // TMDB's upcoming list also returns movies already out in some regions
+    private var unreleasedMovies: [MediaItem] {
+        upcomingMovies
+            .filter { ($0.premiereDate ?? .distantPast) > .now }
+            .sorted { ($0.premiereDate ?? .distantFuture) < ($1.premiereDate ?? .distantFuture) }
+    }
+
+    private func contextWithoutAiringRibbon(_ context: WatchLyCatalogContext) -> WatchLyCatalogContext {
+        var copy = context
+        copy.flags.airingThisWeek = []
+        return copy
+    }
+
+    // MARK: - Category
+
+    private func categoryContent(_ category: WatchLyCategoryPick, context: WatchLyCatalogContext) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            titleRow(for: tab)
+                .padding(.horizontal, context.metrics.sidePadding)
+
+            if loadingCategory {
+                VStack(spacing: 14) {
+                    ProgressView()
+                    Text("Loading \(category.title) \(tab.rawValue.lowercased())")
+                        .watchLyFont(size: 14, relativeTo: .subheadline)
+                        .foregroundStyle(WatchLyTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 90)
-            } else if displayed.isEmpty {
-                Text("No saved \(myListFilter.rawValue.lowercased()) yet.")
-                    .font(.system(size: 15.5, weight: .medium))
-                    .foregroundStyle(WatchLyTheme.textMuted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 80)
+                .padding(.vertical, 120)
+            } else if let errorMessage {
+                errorState(errorMessage) { await loadCategory() }
+            } else if categoryItems.isEmpty {
+                emptyState(
+                    title: "No \(category.title) titles",
+                    message: "TMDB returned nothing for this genre. Pick another one to keep browsing.",
+                    actionTitle: "Show all \(tab.rawValue.lowercased())"
+                ) {
+                    animate { self.category = nil }
+                }
             } else {
-                CatalogPosterGrid(items: displayed, onPlay: { playDirectly($0) }) { selectedItem = $0 }
+                ArtworkGrid(
+                    items: categoryItems,
+                    context: context,
+                    loadMoreFailed: loadMoreFailed,
+                    onLoadMore: hasMoreCategory ? { Task { await loadMoreCategory() } } : nil
+                )
             }
         }
+        .padding(.top, WatchLyTheme.navHeight)
     }
 
-    private var myListFilterPills: some View {
-        HStack(spacing: 8) {
-            ForEach(MyListFilter.allCases) { option in
-                Button {
-                    withAnimation(.easeOut(duration: 0.18)) { myListFilter = option }
-                } label: {
-                    Text(option.rawValue)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(myListFilter == option ? .black : .white.opacity(0.82))
-                        .padding(.horizontal, 16)
-                        .frame(height: 32)
-                        .background(myListFilter == option ? Color.white : WatchLyTheme.surfaceElevated, in: Capsule())
+    // MARK: - My List
+
+    private func myListContent(context: WatchLyCatalogContext) -> some View {
+        let displayed = myListFilter.apply(to: store.myList)
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 15) {
+                Text("My List")
+                    .watchLyFont(size: 21, weight: .semibold, relativeTo: .title2)
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+
+                if !store.myList.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(MediaKindFilter.allCases) { option in
+                            WatchLyFilterCapsule(title: option.rawValue, isSelected: myListFilter == option) {
+                                animate { myListFilter = option }
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(displayed.count) \(displayed.count == 1 ? "title" : "titles")")
+                        .watchLyFont(size: 14, relativeTo: .subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(WatchLyTheme.textMuted)
                 }
-                .buttonStyle(.plain)
             }
-        }
-    }
+            .frame(minHeight: 34)
+            .padding(.top, 11)
+            .padding(.bottom, 6)
+            .padding(.horizontal, context.metrics.sidePadding)
 
-    // MARK: - Shared UI Components
-
-    private func genrePill(_ title: String, icon: String? = nil, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(active ? .white : WatchLyTheme.netflixRed)
+            if store.myList.isEmpty {
+                emptyState(
+                    title: "Your list is empty",
+                    message: "Press + on any movie or series and it will be saved here.",
+                    actionTitle: "Browse Home"
+                ) {
+                    select(.home)
                 }
-                Text(title)
-                    .font(.system(size: 13.5, weight: active ? .bold : .medium))
+            } else if displayed.isEmpty {
+                emptyState(
+                    title: "No saved \(myListFilter.rawValue.lowercased())",
+                    message: "Everything on your list is \(myListFilter == .movies ? "a series" : "a movie").",
+                    actionTitle: "Show all"
+                ) {
+                    animate { myListFilter = .all }
+                }
+            } else {
+                ArtworkGrid(items: displayed, context: context)
             }
-            .foregroundStyle(active ? .white : .white.opacity(0.84))
-            .padding(.horizontal, 19)
-            .frame(height: 38)
-            .background(
-                active
-                    ? LinearGradient(
-                        colors: [
-                            Color(red: 0.56, green: 0.14, blue: 0.10).opacity(0.75),
-                            WatchLyTheme.netflixRed.opacity(0.38)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    : LinearGradient(
-                        colors: [
-                            WatchLyTheme.surfaceElevated.opacity(0.72),
-                            WatchLyTheme.surface.opacity(0.92)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                in: Capsule()
-            )
-            .overlay(
-                Capsule()
-                    .stroke(
-                        active ? Color(red: 0.96, green: 0.36, blue: 0.22).opacity(0.85) : .white.opacity(0.14),
-                        lineWidth: 1
-                    )
-            )
         }
-        .buttonStyle(CinemaCardButtonStyle())
-        .watchLyHoverLift()
+        .padding(.top, WatchLyTheme.navHeight)
     }
 
-    private func errorStateView(_ message: String) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(WatchLyTheme.netflixRed)
+    // MARK: - Empty and Error States
+
+    private func emptyState(
+        title: String,
+        message: String,
+        actionTitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 10) {
+            Text(title)
+                .watchLyFont(size: 24, weight: .semibold, relativeTo: .title2)
+                .foregroundStyle(WatchLyTheme.textPrimary)
             Text(message)
-                .font(.system(size: 16, weight: .medium))
+                .watchLyFont(size: 15, relativeTo: .body)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+            WatchLyActionButton(title: actionTitle, height: 40, action: action)
+                .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 130)
+    }
+
+    private func errorState(_ message: String, retry: @escaping () async -> Void) -> some View {
+        VStack(spacing: 10) {
+            Text("The catalog did not load")
+                .watchLyFont(size: 24, weight: .semibold, relativeTo: .title2)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+            Text(message)
+                .watchLyFont(size: 15, relativeTo: .body)
                 .foregroundStyle(WatchLyTheme.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 440)
-            HStack(spacing: 12) {
-                Button {
-                    Task { await loadAllInitialData() }
-                } label: {
-                    Text("Try Again")
-                        .font(.system(size: 14.5, weight: .bold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 24)
-                        .frame(height: 44)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            HStack(spacing: 10) {
+                WatchLyActionButton(title: "Try Again", height: 40) {
+                    Task { await retry() }
                 }
-                .buttonStyle(CinemaCardButtonStyle())
-
-                Button {
+                WatchLyActionButton(title: "Open Settings", isPrimary: false, height: 40) {
                     settingsPresented = true
-                } label: {
-                    Text("Open Settings")
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 20)
-                        .frame(height: 44)
-                        .background(WatchLyTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 8))
                 }
-                .buttonStyle(CinemaCardButtonStyle())
             }
+            .padding(.top, 12)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 140)
-        .padding(.horizontal, 36)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 130)
     }
 
     // MARK: - Playback & Navigation Actions
@@ -1010,31 +741,14 @@ struct ContentView: View {
         }
     }
 
-    private func openIndonesianCatalog(for targetTab: WatchLyTab) {
-        tab = targetTab
-        selectedGenre = nil
-        indonesianFilter = true
-        animeFilter = false
-        categoryPage = 1
-        Task { await loadFilteredCategory() }
-    }
-
-    private func openAnimeCatalog(for targetTab: WatchLyTab) {
-        tab = targetTab
-        selectedGenre = nil
-        indonesianFilter = false
-        animeFilter = true
-        categoryPage = 1
-        Task { await loadFilteredCategory() }
-    }
-
-    private func openGenreCatalog(_ genre: MediaGenre, for targetTab: WatchLyTab) {
-        tab = targetTab
-        selectedGenre = genre
-        indonesianFilter = false
-        animeFilter = false
-        categoryPage = 1
-        Task { await loadFilteredCategory() }
+    private func open(_ pick: WatchLyCategoryPick, in target: WatchLyTab) {
+        closeSearch()
+        preview.dismiss()
+        animate {
+            tab = target
+            category = pick
+        }
+        Task { await loadCategory() }
     }
 
     // MARK: - Async TMDB Data Loading
@@ -1063,6 +777,7 @@ struct ContentView: View {
 
         do {
             trending = try await t
+            shelfModel.reset()
             popularMovies = try await mPop
             popularSeries = try await sPop
             nowPlayingMovies = await mNow ?? []
@@ -1084,59 +799,62 @@ struct ContentView: View {
     }
 
     @MainActor
-    private func loadFilteredCategory() async {
-        guard !tmdb.token.isEmpty, hasActiveCategoryFilter else { return }
+    private func loadCategory() async {
+        guard !tmdb.token.isEmpty, let category else { return }
+        let requestedTab = tab
         loadingCategory = true
         errorMessage = nil
+        loadMoreFailed = false
         categoryPage = 1
-        defer { loadingCategory = false }
 
+        let result: Result<[MediaItem], Error>
         do {
-            if indonesianFilter {
-                filteredItems = tab == .series
-                    ? try await tmdb.indonesianSeries(page: 1)
-                    : try await tmdb.indonesianMovies(page: 1)
-            } else if animeFilter {
-                filteredItems = tab == .series
-                    ? try await tmdb.animeSeries(page: 1)
-                    : try await tmdb.animeMovies(page: 1)
-            } else if let genre = selectedGenre {
-                filteredItems = try await tmdb.discover(tab == .series ? "tv" : "movie", genreId: genre.id, page: 1)
-            }
-            hasMoreCategory = filteredItems.count >= 20
+            result = .success(try await fetch(category, isSeries: requestedTab == .series, page: 1))
         } catch {
-            filteredItems = []
+            result = .failure(error)
+        }
+
+        // Another genre or tab may have been picked while this one was loading
+        guard self.category == category, tab == requestedTab else { return }
+        loadingCategory = false
+        switch result {
+        case .success(let items):
+            categoryItems = items
+            hasMoreCategory = items.count >= 20
+        case .failure(let error):
+            categoryItems = []
             errorMessage = error.localizedDescription
         }
     }
 
     @MainActor
     private func loadMoreCategory() async {
-        guard !loadingMore, hasMoreCategory else { return }
+        guard !loadingMore, hasMoreCategory, let category else { return }
+        let requestedTab = tab
         loadingMore = true
+        loadMoreFailed = false
         defer { loadingMore = false }
 
         do {
             let next = categoryPage + 1
-            let nextItems: [MediaItem]
-            if indonesianFilter {
-                nextItems = tab == .series
-                    ? try await tmdb.indonesianSeries(page: next)
-                    : try await tmdb.indonesianMovies(page: next)
-            } else if animeFilter {
-                nextItems = tab == .series
-                    ? try await tmdb.animeSeries(page: next)
-                    : try await tmdb.animeMovies(page: next)
-            } else if let genre = selectedGenre {
-                nextItems = try await tmdb.discover(tab == .series ? "tv" : "movie", genreId: genre.id, page: next)
-            } else {
-                return
-            }
-            filteredItems = uniqueItems(filteredItems + nextItems)
+            let items = try await fetch(category, isSeries: requestedTab == .series, page: next)
+            guard self.category == category, tab == requestedTab else { return }
+            categoryItems = uniqueItems(categoryItems + items)
             categoryPage = next
-            hasMoreCategory = nextItems.count >= 20
+            hasMoreCategory = items.count >= 20
         } catch {
-            errorMessage = error.localizedDescription
+            loadMoreFailed = true
+        }
+    }
+
+    private func fetch(_ category: WatchLyCategoryPick, isSeries: Bool, page: Int) async throws -> [MediaItem] {
+        switch category {
+        case .indonesian:
+            return isSeries ? try await tmdb.indonesianSeries(page: page) : try await tmdb.indonesianMovies(page: page)
+        case .anime:
+            return isSeries ? try await tmdb.animeSeries(page: page) : try await tmdb.animeMovies(page: page)
+        case .genre(let genre):
+            return try await tmdb.discover(isSeries ? "tv" : "movie", genreId: genre.id, page: page)
         }
     }
 
@@ -1144,6 +862,7 @@ struct ContentView: View {
     private func loadMoreTrending() async {
         guard !loadingMore, canLoadMoreTrending else { return }
         loadingMore = true
+        loadMoreFailed = false
         defer { loadingMore = false }
 
         do {
@@ -1153,71 +872,248 @@ struct ContentView: View {
             trendingPage = next
             canLoadMoreTrending = nextItems.count >= 20
         } catch {
-            errorMessage = error.localizedDescription
+            loadMoreFailed = true
         }
     }
 
     private func uniqueItems(_ values: [MediaItem]) -> [MediaItem] {
-        var ids = Set<String>()
-        return values.filter { ids.insert("\($0.tmdbType)-\($0.id)").inserted }
+        var keys = Set<String>()
+        return values.filter { keys.insert($0.key).inserted }
     }
 }
 
-private struct ScrollThresholdObserver: ViewModifier {
+// MARK: - Top Navigation
+
+private struct TopNavBar<Categories: View>: View {
+    let selectedTab: WatchLyTab?
+    let metrics: WatchLyGridMetrics
+    let isSmoky: Bool
+    let isSearching: Bool
+    let respondsToEscape: Bool
+    @Binding var query: String
+    let onSelect: (WatchLyTab) -> Void
+    let onOpenSearch: () -> Void
+    let onCloseSearch: () -> Void
+    let onOpenSettings: () -> Void
+    @ViewBuilder let categories: () -> Categories
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var isFieldFocused: Bool
+
+    // Tighter tabs leave room for the open search field at the minimum window width
+    private var tabPadding: CGFloat { metrics.width < 1080 ? 9 : 14 }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { onSelect(.home) } label: {
+                WatchLyBrandLockup(iconSize: 26, fontSize: 15.5)
+                    .frame(height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(WatchLyControlStyle())
+            .accessibilityLabel("WatchLy Home")
+            .padding(.trailing, 18)
+
+            HStack(spacing: 2) {
+                ForEach(WatchLyTab.allCases) { item in
+                    tabButton(item)
+                }
+                categoriesMenu
+            }
+
+            Spacer(minLength: 16)
+
+            if isSearching {
+                searchField
+            } else {
+                iconButton("magnifyingglass", size: 19, label: "Search", hint: "Search (⌘F)", action: onOpenSearch)
+            }
+
+            iconButton("gearshape", size: 19, label: "Settings", hint: "Settings (⌘,)", action: onOpenSettings)
+                .padding(.leading, 10)
+        }
+        .padding(.horizontal, metrics.sidePadding)
+        .frame(height: WatchLyTheme.navHeight)
+        .background { background }
+    }
+
+    private var background: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.78), location: 0),
+                    .init(color: .black.opacity(0.42), location: 0.55),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            SmokeBackdrop()
+                .padding(.bottom, -SmokeBackdrop.drift)
+                .opacity(isSmoky ? 1 : 0)
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isSmoky)
+    }
+
+    private func tabButton(_ item: WatchLyTab) -> some View {
+        let isSelected = selectedTab == item
+        return Button { onSelect(item) } label: {
+            // The hidden bold copy reserves the selected width, so the row does not shift on selection
+            ZStack {
+                Text(item.rawValue)
+                    .watchLyFont(size: 14, weight: .bold, relativeTo: .subheadline)
+                    .hidden()
+                Text(item.rawValue)
+                    .watchLyFont(size: 14, weight: isSelected ? .bold : .regular, relativeTo: .subheadline)
+                    .foregroundStyle(isSelected ? WatchLyTheme.textPrimary : WatchLyTheme.textSecondary)
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, tabPadding)
+            .frame(height: 36)
+            .background(.white.opacity(isSelected ? 0.2 : 0), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: 18, hoverBrightness: 0.2))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var categoriesMenu: some View {
+        Menu {
+            categories()
+        } label: {
+            HStack(spacing: 7) {
+                Text("Categories")
+                    .watchLyFont(size: 14, relativeTo: .subheadline)
+                MenuArrow()
+                    .frame(width: MenuArrow.size.width, height: MenuArrow.size.height)
+            }
+            .foregroundStyle(WatchLyTheme.textSecondary)
+            .padding(.horizontal, tabPadding)
+            .frame(height: 36)
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(WatchLyControlStyle(cornerRadius: 18, hoverBrightness: 0.2))
+        .fixedSize()
+    }
+
+    private func iconButton(
+        _ symbol: String,
+        size: CGFloat,
+        label: String,
+        hint: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .frame(width: 36, height: 36)
+                .contentShape(Circle())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: 18, hoverBrightness: -0.25))
+        .accessibilityLabel(label)
+        .help(hint)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .accessibilityHidden(true)
+
+            TextField("Movie or series title", text: $query)
+                .textFieldStyle(.plain)
+                .watchLyFont(size: 15, relativeTo: .body)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .autocorrectionDisabled()
+                .focused($isFieldFocused)
+                .accessibilityLabel("Search movies and series")
+
+            Button {
+                if query.isEmpty {
+                    onCloseSearch()
+                } else {
+                    query = ""
+                    isFieldFocused = true
+                }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 17))
+                    .foregroundStyle(WatchLyTheme.textSecondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(WatchLyControlStyle(cornerRadius: 14))
+            .keyboardShortcut(respondsToEscape ? .cancelAction : nil)
+            .accessibilityLabel(query.isEmpty ? "Close search" : "Clear search")
+            .help(query.isEmpty ? "Close search (Esc)" : "Clear search (Esc)")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .frame(minWidth: 200, maxWidth: 346)
+        .frame(height: 44)
+        .background(.black.opacity(0.5), in: Capsule())
+        .overlay(
+            Capsule().strokeBorder(
+                isFieldFocused ? WatchLyTheme.focusRing : WatchLyTheme.borderInteractive,
+                lineWidth: 1
+            )
+        )
+        .onAppear { isFieldFocused = true }
+    }
+}
+
+// MARK: - Scroll Threshold
+
+private let scrollThreshold: CGFloat = 12
+
+struct ScrollThresholdObserver: ViewModifier {
     @Binding var isScrolled: Bool
 
     func body(content: Content) -> some View {
         if #available(macOS 15.0, *) {
             content.onScrollGeometryChange(for: Bool.self) { geo in
-                (geo.contentOffset.y + geo.contentInsets.top) > 24
-            } action: { _, newValue in
-                if isScrolled != newValue {
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        isScrolled = newValue
-                    }
-                }
+                geo.contentOffset.y + geo.contentInsets.top > scrollThreshold
+            } action: { _, scrolled in
+                isScrolled = scrolled
             }
         } else {
             content
+                .coordinateSpace(name: "watchly-scroll")
+                .onPreferenceChange(ScrollOffsetPreferenceKey.self) { offset in
+                    let scrolled = offset > scrollThreshold
+                    if isScrolled != scrolled { isScrolled = scrolled }
+                }
         }
     }
 }
 
-private struct HomeGenreRail<Pill: View>: View {
-    let genres: [MediaGenre]
-    var selectedGenreId: Int? = nil
-    var indonesianActive: Bool = false
-    var animeActive: Bool = false
-    let onAll: () -> Void
-    let onIndonesian: () -> Void
-    let onAnime: () -> Void
-    let onSelectGenre: (MediaGenre) -> Void
-    @ViewBuilder let pillBuilder: (String, String?, Bool, @escaping () -> Void) -> Pill
-
-    var body: some View {
-        MacHorizontalArrowScrollView(compactArrows: true) {
-            HStack(spacing: 10) {
-                pillBuilder("All", nil, selectedGenreId == nil && !indonesianActive && !animeActive, onAll)
-
-                pillBuilder("Indonesian", nil, indonesianActive, onIndonesian)
-
-                pillBuilder("Anime", nil, animeActive, onAnime)
-
-                ForEach(genres) { genre in
-                    pillBuilder(genre.name, nil, selectedGenreId == genre.id) {
-                        onSelectGenre(genre)
-                    }
+extension View {
+    /// Reports the scrolled distance on macOS 14, where scroll geometry is not available.
+    @ViewBuilder
+    func scrollThresholdMarker() -> some View {
+        if #available(macOS 15.0, *) {
+            self
+        } else {
+            background {
+                GeometryReader { geo in
+                    Color.clear.preference(
+                        key: ScrollOffsetPreferenceKey.self,
+                        value: max(0, -geo.frame(in: .named("watchly-scroll")).minY)
+                    )
                 }
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 2)
         }
     }
 }
 
 #if DEBUG
 #Preview("WatchLy Mac") {
-    ContentView()
+    ContentView(store: WatchLyStore(), cloudSync: WatchLyCloudSyncService())
         .frame(width: 1280, height: 800)
         .preferredColorScheme(.dark)
 }

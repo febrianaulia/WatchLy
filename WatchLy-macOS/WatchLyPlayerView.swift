@@ -16,6 +16,14 @@ private enum VidfastMirror: String, CaseIterable, Identifiable {
         case .in: return "Server 3 (vidfast.in)"
         }
     }
+
+    var nextMirror: VidfastMirror {
+        switch self {
+        case .vc: return .pro
+        case .pro: return .in
+        case .in: return .vc
+        }
+    }
 }
 
 struct WatchLyPlayerView: View {
@@ -25,10 +33,12 @@ struct WatchLyPlayerView: View {
     let onProgressUpdate: (PlaybackTarget, Double?, Double?, Double?) -> Void
     let onClose: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentTarget: PlaybackTarget
     @State private var selectedMirror: VidfastMirror = .vc
     @State private var reloadNonce = 0
     @State private var isBooting = true
+    @State private var loadErrorMessage: String?
     @State private var controlsVisible = true
     @State private var hideControlsTask: Task<Void, Never>?
     @State private var sessionStart = Date()
@@ -55,6 +65,10 @@ struct WatchLyPlayerView: View {
         currentTarget.vidfastURL(host: selectedMirror.rawValue)
     }
 
+    private var hudVisible: Bool {
+        controlsVisible || loadErrorMessage != nil || activeURL == nil
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -65,10 +79,21 @@ struct WatchLyPlayerView: View {
                     reloadNonce: reloadNonce,
                     isWindowFullScreen: isFullScreen,
                     onLoaded: {
-                        withAnimation(.easeOut(duration: 0.35)) {
+                        loadErrorMessage = nil
+                        if reduceMotion {
                             isBooting = false
+                        } else {
+                            withAnimation(.easeOut(duration: 0.25)) {
+                                isBooting = false
+                            }
                         }
                         scheduleAutoHide()
+                    },
+                    onLoadFailed: { message in
+                        hideControlsTask?.cancel()
+                        isBooting = false
+                        controlsVisible = true
+                        loadErrorMessage = message
                     },
                     onPointerInteraction: {
                         revealControlsTemporarily()
@@ -77,10 +102,7 @@ struct WatchLyPlayerView: View {
                         DispatchQueue.main.async {
                             guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible }) else { return }
                             let currentlyFS = window.styleMask.contains(.fullScreen)
-                            if shouldEnter && !currentlyFS {
-                                WatchLyMacWindowConfigurator.detachToolbar(from: window)
-                                window.toggleFullScreen(nil)
-                            } else if !shouldEnter && currentlyFS {
+                            if shouldEnter != currentlyFS {
                                 window.toggleFullScreen(nil)
                             }
                         }
@@ -106,178 +128,168 @@ struct WatchLyPlayerView: View {
                     }
                 )
                 .ignoresSafeArea()
+            } else {
+                playerErrorPanel(message: "Could not build stream URL for \(currentTarget.item.displayTitle).")
             }
 
-            // Sleek WatchLy Boot Curtain (auto-fades quickly so it never blocks video)
-            if isBooting {
+            if isBooting && loadErrorMessage == nil && activeURL != nil {
                 ZStack {
-                    Color.black.opacity(0.92).ignoresSafeArea()
-                    VStack(spacing: 18) {
-                        WatchLyBrandLockup(iconSize: 56, fontSize: 28, showWordmark: true, showGlow: true)
+                    Color.black.ignoresSafeArea()
+                    VStack(spacing: 16) {
+                        WatchLyBrandLockup(iconSize: 52, fontSize: 24)
                         ProgressView()
-                            .tint(WatchLyTheme.netflixRed)
-                            .scaleEffect(1.15)
+                            .tint(WatchLyTheme.textPrimary)
                         Text("Preparing \(currentTarget.item.displayTitle)...")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.68))
+                            .watchLyFont(size: 14, weight: .medium, relativeTo: .subheadline)
+                            .foregroundStyle(WatchLyTheme.textSecondary)
                     }
                 }
-                .transition(.opacity)
+                .transition(reduceMotion ? .identity : .opacity)
                 .allowsHitTesting(false)
             }
 
-            // Clean Auto-Hiding Borderless Top HUD (Pure Text Only, Aligned with 52pt Traffic Lights)
-            VStack {
-                ZStack {
-                    WatchLyWindowDragSurface()
+            if let errorMessage = loadErrorMessage, activeURL != nil {
+                playerErrorPanel(message: errorMessage)
+            }
 
-                    HStack(alignment: .center, spacing: 14) {
-                        Button(action: onClose) {
-                            HStack(spacing: 7) {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 15, weight: .semibold))
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(currentTarget.item.displayTitle)
-                                        .font(.system(size: 15, weight: .semibold))
+            ZStack(alignment: .top) {
+                LinearGradient(
+                    colors: [.black.opacity(0.9), .black.opacity(0.55), .clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 96)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+
+                HStack(alignment: .center, spacing: 12) {
+                    Button(action: onClose) {
+                        HStack(spacing: 7) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 15, weight: .semibold))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(currentTarget.item.displayTitle)
+                                    .watchLyFont(size: 15, weight: .semibold, relativeTo: .subheadline)
+                                    .lineLimit(1)
+                                if let badge = currentTarget.badgeText {
+                                    Text(badge)
+                                        .watchLyFont(size: 12, weight: .medium, relativeTo: .caption)
+                                        .foregroundStyle(WatchLyTheme.textSecondary)
                                         .lineLimit(1)
-                                    if let badge = currentTarget.badgeText {
-                                        Text(badge)
-                                            .font(.system(size: 12, weight: .medium))
-                                            .foregroundStyle(.white.opacity(0.76))
-                                            .lineLimit(1)
-                                    }
                                 }
                             }
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.92), radius: 6, y: 1)
-                            .padding(.vertical, 6)
-                            .padding(.trailing, 8)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(WatchLyControlStyle())
+                    .accessibilityLabel("Close player, playing \(currentTarget.item.displayTitle)")
+                    // Escape leaves full screen first, then the player
+                    .keyboardShortcut(isFullScreen ? nil : KeyboardShortcut(.escape, modifiers: []))
+                    .help(isFullScreen ? "Close Player" : "Close Player (Esc)")
 
-                        Spacer()
+                    Spacer()
 
-                        if let nextTarget = currentTarget.nextEpisodeTarget {
-                            Button {
-                                commitSessionProgress()
+                    if let nextTarget = currentTarget.nextEpisodeTarget {
+                        Button {
+                            commitSessionProgress()
+                            loadErrorMessage = nil
+                            if reduceMotion {
+                                isBooting = true
+                                currentTarget = nextTarget
+                            } else {
                                 withAnimation(.easeInOut(duration: 0.2)) {
                                     isBooting = true
                                     currentTarget = nextTarget
-                                    sessionStart = Date()
-                                    reportedProgress = nil
-                                    reportedWatchedSeconds = nil
-                                    reportedDurationSeconds = nil
                                 }
-                                onProgressUpdate(nextTarget, 0.12, nil, nil)
-                                revealControlsTemporarily()
-                            } label: {
-                                HStack(spacing: 7) {
-                                    Text("Next Episode (E\(nextTarget.episode))")
-                                        .font(.system(size: 13.5, weight: .semibold))
-                                    Image(systemName: "forward.end.fill")
-                                        .font(.system(size: 12, weight: .bold))
-                                }
-                                .foregroundStyle(.white)
-                                .shadow(color: .black.opacity(0.9), radius: 6, y: 1)
-                                .padding(.vertical, 6)
-                                .padding(.horizontal, 4)
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
-                        }
-
-                        // Native macOS Window Full Screen Toggle
-                        Button {
-                            if let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible }) {
-                                if !window.styleMask.contains(.fullScreen) {
-                                    WatchLyMacWindowConfigurator.detachToolbar(from: window)
-                                }
-                                window.toggleFullScreen(nil)
-                            }
+                            sessionStart = Date()
+                            reportedProgress = nil
+                            reportedWatchedSeconds = nil
+                            reportedDurationSeconds = nil
+                            onProgressUpdate(nextTarget, 0.12, nil, nil)
                             revealControlsTemporarily()
                         } label: {
-                            Image(systemName: isFullScreen
-                                ? "arrow.down.right.and.arrow.up.left"
-                                : "arrow.up.left.and.arrow.down.right")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .shadow(color: .black.opacity(0.92), radius: 6, y: 1)
-                                .frame(width: 34, height: 34)
-                                .contentShape(Rectangle())
+                            HStack(spacing: 7) {
+                                Text("Next Episode (E\(nextTarget.episode))")
+                                    .watchLyFont(size: 13.5, weight: .semibold, relativeTo: .subheadline)
+                                Image(systemName: "forward.end.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .accessibilityHidden(true)
+                            }
+                            .foregroundStyle(WatchLyTheme.textPrimary)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 8)
+                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .help(isFullScreen ? "Exit Full Screen" : "Enter Full Screen")
+                        .buttonStyle(WatchLyControlStyle())
+                        .accessibilityLabel("Play next episode, Episode \(nextTarget.episode)")
+                    }
 
-                        // Server Mirror & Reload Menu
-                        Menu {
-                            Section("Switch Server") {
-                                ForEach(VidfastMirror.allCases) { mirror in
-                                    Button {
-                                        selectedMirror = mirror
-                                        isBooting = true
-                                        reloadNonce += 1
-                                        revealControlsTemporarily()
-                                    } label: {
-                                        HStack {
-                                            Text(mirror.label)
-                                            if mirror == selectedMirror {
-                                                Image(systemName: "checkmark")
-                                            }
+                    Button {
+                        let window = NSApp.keyWindow ?? NSApp.windows.first { $0.isVisible }
+                        window?.toggleFullScreen(nil)
+                        revealControlsTemporarily()
+                    } label: {
+                        Image(systemName: isFullScreen
+                            ? "arrow.down.right.and.arrow.up.left"
+                            : "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(WatchLyTheme.textPrimary)
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(WatchLyControlStyle())
+                    .accessibilityLabel(isFullScreen ? "Exit Full Screen" : "Enter Full Screen")
+                    .keyboardShortcut(isFullScreen ? KeyboardShortcut(.escape, modifiers: []) : nil)
+                    .help(isFullScreen ? "Exit Full Screen (Esc)" : "Enter Full Screen")
+
+                    Menu {
+                        Section("Switch Server") {
+                            ForEach(VidfastMirror.allCases) { mirror in
+                                Button {
+                                    switchMirror(to: mirror)
+                                } label: {
+                                    HStack {
+                                        Text(mirror.label)
+                                        if mirror == selectedMirror {
+                                            Image(systemName: "checkmark")
                                         }
                                     }
                                 }
                             }
-                            Divider()
-                            Button {
-                                isBooting = true
-                                reloadNonce += 1
-                                revealControlsTemporarily()
-                            } label: {
-                                Label("Reload Stream", systemImage: "arrow.clockwise")
-                            }
-                        } label: {
-                            Image(systemName: "server.rack")
-                                .font(.system(size: 15.5, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .shadow(color: .black.opacity(0.92), radius: 6, y: 1)
-                                .frame(width: 34, height: 34)
-                                .contentShape(Rectangle())
                         }
-                        .tint(.white)
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .help("Switch Server or Reload")
-
+                        Divider()
                         Button {
-                            if isFullScreen {
-                                NSApp.keyWindow?.toggleFullScreen(nil)
-                            } else {
-                                onClose()
-                            }
+                            reloadStream()
                         } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 16.5, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .shadow(color: .black.opacity(0.92), radius: 6, y: 1)
-                                .frame(width: 34, height: 34)
-                                .contentShape(Rectangle())
+                            Label("Reload Stream", systemImage: "arrow.clockwise")
                         }
-                        .buttonStyle(.plain)
-                        .keyboardShortcut(.escape, modifiers: [])
-                        .help(isFullScreen ? "Exit Full Screen (Esc)" : "Close Player (Esc)")
+                    } label: {
+                        Image(systemName: "server.rack")
+                            .font(.system(size: 15.5, weight: .semibold))
+                            .foregroundStyle(WatchLyTheme.textPrimary)
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.leading, isFullScreen ? 24 : 96)
-                    .padding(.trailing, 24)
+                    .tint(WatchLyTheme.textPrimary)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .watchLyPointerCursor()
+                    .accessibilityLabel("Switch Server or Reload")
+                    .help("Switch Server or Reload")
                 }
+                .padding(.horizontal, 24)
                 .frame(height: 52)
-                .opacity(controlsVisible ? 1 : 0)
-                .allowsHitTesting(controlsVisible)
-                .animation(.easeInOut(duration: 0.26), value: controlsVisible)
-
-                Spacer()
             }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .opacity(hudVisible ? 1 : 0)
+            .allowsHitTesting(hudVisible)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: hudVisible)
         }
         .onAppear {
             sessionStart = Date()
@@ -290,29 +302,97 @@ struct WatchLyPlayerView: View {
         }
         .task(id: "\(currentTarget.id)-\(selectedMirror.rawValue)-\(reloadNonce)") {
             try? await Task.sleep(for: .seconds(2.4))
+            guard !Task.isCancelled else { return }
             await MainActor.run {
-                withAnimation(.easeOut(duration: 0.35)) {
+                if reduceMotion {
                     isBooting = false
+                } else {
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        isBooting = false
+                    }
                 }
             }
         }
     }
 
+    private func playerErrorPanel(message: String) -> some View {
+        let nextMirror = selectedMirror.nextMirror
+        return ZStack {
+            Color.black.ignoresSafeArea()
+
+            VStack(spacing: 10) {
+                Text("The stream did not load")
+                    .watchLyFont(size: 24, weight: .semibold, relativeTo: .title2)
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+
+                Text("\(selectedMirror.label): \(message)")
+                    .watchLyFont(size: 15, relativeTo: .body)
+                    .foregroundStyle(WatchLyTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 460)
+
+                HStack(spacing: 10) {
+                    WatchLyActionButton(title: "Reload Stream", height: 40) { reloadStream() }
+                    WatchLyActionButton(title: "Switch to \(nextMirror.label)", isPrimary: false, height: 40) {
+                        switchMirror(to: nextMirror)
+                    }
+                }
+                .padding(.top, 12)
+
+                Button(action: onClose) {
+                    Text("Close Player")
+                        .watchLyFont(size: 14, weight: .medium, relativeTo: .subheadline)
+                        .foregroundStyle(WatchLyTheme.textMuted)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(WatchLyControlStyle())
+            }
+            .padding(24)
+        }
+    }
+
+    private func reloadStream() {
+        loadErrorMessage = nil
+        isBooting = true
+        reloadNonce += 1
+        revealControlsTemporarily()
+    }
+
+    private func switchMirror(to mirror: VidfastMirror) {
+        selectedMirror = mirror
+        loadErrorMessage = nil
+        isBooting = true
+        reloadNonce += 1
+        revealControlsTemporarily()
+    }
+
     private func revealControlsTemporarily() {
-        withAnimation(.easeOut(duration: 0.22)) {
+        if reduceMotion {
             controlsVisible = true
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                controlsVisible = true
+            }
         }
         scheduleAutoHide()
     }
 
     private func scheduleAutoHide() {
         hideControlsTask?.cancel()
+        guard loadErrorMessage == nil, activeURL != nil else { return }
         hideControlsTask = Task {
             try? await Task.sleep(for: .seconds(3.5))
             guard !Task.isCancelled else { return }
             await MainActor.run {
-                withAnimation(.easeOut(duration: 0.32)) {
+                guard loadErrorMessage == nil else { return }
+                if reduceMotion {
                     controlsVisible = false
+                } else {
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        controlsVisible = false
+                    }
                 }
             }
         }
@@ -390,6 +470,7 @@ private struct WatchLyMacWebView: NSViewRepresentable {
     let reloadNonce: Int
     let isWindowFullScreen: Bool
     let onLoaded: () -> Void
+    let onLoadFailed: (String) -> Void
     let onPointerInteraction: () -> Void
     let onRequestFullScreenChange: (Bool) -> Void
     let onProgressSignal: (Double, Double, Int?, Int?) -> Void
@@ -397,6 +478,7 @@ private struct WatchLyMacWebView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator {
         Coordinator(
             onLoaded: onLoaded,
+            onLoadFailed: onLoadFailed,
             onRequestFullScreenChange: onRequestFullScreenChange,
             onProgressSignal: onProgressSignal
         )
@@ -404,13 +486,12 @@ private struct WatchLyMacWebView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> PointerObservingWebContainer {
         let config = WKWebViewConfiguration()
+        // Keep player ephemeral so stream segments never accumulate in disk CacheStorage
+        config.websiteDataStore = .nonPersistent()
         config.mediaTypesRequiringUserActionForPlayback = []
-        // Disable fragile HTML5 element fullscreen (which tears down when clicking Subtitle/CC popups)
-        // and route fullscreen cleanly to Native macOS Window Full Screen instead!
+        // Route fullscreen to native NSWindow fullscreen so subtitle/audio menus do not exit fullscreen
         config.preferences.isElementFullscreenEnabled = false
 
-        // 1. Native macOS Fullscreen Bridge (routes player's fullscreen icon to NSWindow.toggleFullScreen
-        //    so Subtitle / CC / Audio / Quality menus NEVER exit fullscreen!)
         let fullscreenBridgeSource = """
         (function() {
             if (window.__watchlyFSBridgeInstalled) return;
@@ -497,7 +578,6 @@ private struct WatchLyMacWebView: NSViewRepresentable {
         let fsScript = WKUserScript(source: fullscreenBridgeSource, injectionTime: .atDocumentStart, forMainFrameOnly: false)
         config.userContentController.addUserScript(fsScript)
 
-        // 2. Main-frame-only passive progress listener at documentEnd
         let progressScriptSource = """
         (function() {
             var lastSent = 0;
@@ -534,7 +614,7 @@ private struct WatchLyMacWebView: NSViewRepresentable {
         config.userContentController.add(context.coordinator, name: "watchlyProgress")
         config.userContentController.add(context.coordinator, name: "watchlyFullscreen")
 
-        // Keep native macOS Safari WebKit User-Agent for full desktop MSE/HLS compatibility
+        // Keep native macOS Safari WebKit User-Agent for desktop MSE/HLS compatibility
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -552,7 +632,10 @@ private struct WatchLyMacWebView: NSViewRepresentable {
 
     func updateNSView(_ container: PointerObservingWebContainer, context: Context) {
         container.onPointerActivity = onPointerInteraction
+        context.coordinator.onLoaded = onLoaded
+        context.coordinator.onLoadFailed = onLoadFailed
         context.coordinator.onRequestFullScreenChange = onRequestFullScreenChange
+        context.coordinator.onProgressSignal = onProgressSignal
 
         if context.coordinator.lastFullScreenState != isWindowFullScreen {
             context.coordinator.lastFullScreenState = isWindowFullScreen
@@ -569,14 +652,19 @@ private struct WatchLyMacWebView: NSViewRepresentable {
 
     static func dismantleNSView(_ container: PointerObservingWebContainer, coordinator: Coordinator) {
         container.tearDownMonitor()
+        container.webView.stopLoading()
+        container.webView.loadHTMLString("", baseURL: nil)
+        let dataStore = container.webView.configuration.websiteDataStore
+        dataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
         container.webView.configuration.userContentController.removeScriptMessageHandler(forName: "watchlyProgress")
         container.webView.configuration.userContentController.removeScriptMessageHandler(forName: "watchlyFullscreen")
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-        let onLoaded: () -> Void
+        var onLoaded: () -> Void
+        var onLoadFailed: (String) -> Void
         var onRequestFullScreenChange: (Bool) -> Void
-        let onProgressSignal: (Double, Double, Int?, Int?) -> Void
+        var onProgressSignal: (Double, Double, Int?, Int?) -> Void
         var lastRequestedURL: URL?
         var lastReloadNonce: Int = 0
         var lastFullScreenState: Bool = false
@@ -585,10 +673,12 @@ private struct WatchLyMacWebView: NSViewRepresentable {
 
         init(
             onLoaded: @escaping () -> Void,
+            onLoadFailed: @escaping (String) -> Void,
             onRequestFullScreenChange: @escaping (Bool) -> Void,
             onProgressSignal: @escaping (Double, Double, Int?, Int?) -> Void
         ) {
             self.onLoaded = onLoaded
+            self.onLoadFailed = onLoadFailed
             self.onRequestFullScreenChange = onRequestFullScreenChange
             self.onProgressSignal = onProgressSignal
         }
@@ -596,10 +686,44 @@ private struct WatchLyMacWebView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             let flag = lastFullScreenState ? "true" : "false"
             webView.evaluateJavaScript("window.__watchlySetNativeFS && window.__watchlySetNativeFS(\(flag));", completionHandler: nil)
-            onLoaded()
+            DispatchQueue.main.async {
+                self.onLoaded()
+            }
         }
 
-        // Block off-domain top-level ad redirects while allowing all video/subtitle subframes
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            handleNavigationFailure(error)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            handleNavigationFailure(error)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            DispatchQueue.main.async {
+                self.onLoadFailed("The video player stopped unexpectedly. Reload the stream or switch servers.")
+            }
+        }
+
+        private func handleNavigationFailure(_ error: Error) {
+            let nsError = error as NSError
+            // Ignore benign cancellations and blocked off-domain ad redirects
+            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+            if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 { return }
+            if let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL,
+               let host = failingURL.host?.lowercased(),
+               !allowedMainHosts.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) {
+                return
+            }
+            let message = error.localizedDescription.isEmpty
+                ? "Could not load stream. Check your connection or switch servers."
+                : error.localizedDescription
+            DispatchQueue.main.async {
+                self.onLoadFailed(message)
+            }
+        }
+
+        // Block off-domain top-level ad redirects while allowing video and subtitle subframes
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let targetFrame = navigationAction.targetFrame, targetFrame.isMainFrame else {
                 decisionHandler(.allow)
@@ -613,12 +737,12 @@ private struct WatchLyMacWebView: NSViewRepresentable {
             decisionHandler(.allow)
         }
 
-        // Silently block ad popups (window.open / target="_blank") so clicking Subtitle NEVER steals focus or exits fullscreen
+        // Block ad popups so subtitle controls never steal focus or exit fullscreen
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             nil
         }
 
-        // Native macOS file picker if the user chooses "Upload custom subtitle (.srt/.vtt)" inside the player
+        // Support custom subtitle file selection (.srt/.vtt) inside the player
         func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
             let panel = NSOpenPanel()
             panel.canChooseFiles = true

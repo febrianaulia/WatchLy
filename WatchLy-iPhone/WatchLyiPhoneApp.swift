@@ -35,13 +35,18 @@ final class WatchLyAppDelegate: NSObject, UIApplicationDelegate {
 struct WatchLyiPhoneApp: App {
     @UIApplicationDelegateAdaptor(WatchLyAppDelegate.self) private var appDelegate
 
+    init() {
+        WatchLyStorageManager.configureURLCache()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .preferredColorScheme(.dark)
-                .tint(WatchLyTheme.netflixRed)
+                .tint(WatchLyTheme.textPrimary)
                 .onAppear {
                     WatchLyOrientationLock.lock(.portrait)
+                    WatchLyStorageManager.purgeDefaultWebKitData()
                 }
         }
     }

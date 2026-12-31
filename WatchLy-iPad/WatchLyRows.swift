@@ -1,860 +1,761 @@
 import SwiftUI
 
-// MARK: - 1. Continue Watching Row (Portrait 2:3 Posters + Floating Glass Play Card + Progress Bar)
-
-struct ContinueWatchingRow: View {
-    let entries: [WatchProgress]
-    let onResume: (WatchProgress) -> Void
-    let onInfo: (MediaItem) -> Void
-    let onRemove: (WatchProgress) -> Void
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var hoveredID: String?
-    @State private var scrollIndex = 0
-
-    private var isCompact: Bool { sizeClass == .compact }
-    private var hPad: CGFloat { isCompact ? 16 : 36 }
-
-    private var highlightedID: String? {
-        if let hoveredID, entries.contains(where: { $0.id == hoveredID }) {
-            return hoveredID
-        }
-        return entries.first?.id
-    }
-
-    private var maxScrollIndex: Int {
-        max(0, entries.count - 3)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 10 : 12) {
-            Text("Continue Watching")
-                .font(.system(size: isCompact ? 18.5 : 22, weight: .bold, design: .default))
-                .tracking(-0.3)
-                .foregroundStyle(.white)
-                .padding(.horizontal, hPad)
-
-            ScrollViewReader { proxy in
-                ZStack {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .center, spacing: isCompact ? 12 : 16) {
-                            ForEach(Array(entries.enumerated()), id: \.element.id) { idx, entry in
-                                let isActive = entry.id == highlightedID
-                                ContinueWatchingPosterCard(
-                                    entry: entry,
-                                    isActive: isActive,
-                                    isCompact: isCompact,
-                                    onResume: { onResume(entry) },
-                                    onInfo: { onInfo(entry.item) },
-                                    onRemove: { onRemove(entry) }
-                                )
-                                .id(idx)
-                                .zIndex(isActive ? 2 : 1)
-                                .onHover { hovering in
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                        if hovering {
-                                            hoveredID = entry.id
-                                        } else if hoveredID == entry.id {
-                                            hoveredID = nil
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, hPad)
-                        .padding(.vertical, isCompact ? 10 : 14)
-                    }
-                    .onChange(of: scrollIndex) { _, target in
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            proxy.scrollTo(target, anchor: .leading)
-                        }
-                    }
-
-                    // Floating Left/Right Circular Edge Navigation Arrows on iPad
-                    if !isCompact {
-                        HStack {
-                            if scrollIndex > 0 {
-                                Button {
-                                    scrollIndex = max(0, scrollIndex - 3)
-                                } label: {
-                                    edgeScrollArrow("chevron.left")
-                                }
-                                .buttonStyle(CinemaCardButtonStyle())
-                                .padding(.leading, 14)
-                                .transition(.opacity)
-                            }
-
-                            Spacer()
-
-                            if entries.count > 4 && scrollIndex < maxScrollIndex {
-                                Button {
-                                    scrollIndex = min(maxScrollIndex, scrollIndex + 3)
-                                } label: {
-                                    edgeScrollArrow("chevron.right")
-                                }
-                                .buttonStyle(CinemaCardButtonStyle())
-                                .padding(.trailing, 14)
-                                .transition(.opacity)
-                            }
-                        }
-                        .animation(.easeOut(duration: 0.2), value: scrollIndex)
-                    }
-                }
-            }
-        }
-        .onChange(of: entries.count) { _, _ in
-            scrollIndex = min(scrollIndex, maxScrollIndex)
-        }
-    }
-
-    private func edgeScrollArrow(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 15, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: 40, height: 40)
-            .background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().stroke(.white.opacity(0.22), lineWidth: 1))
-    }
+/// What every rail and card needs from the shell.
+struct WatchLyCatalogContext {
+    let tmdb: TMDBService
+    let store: WatchLyStore
+    let metrics: WatchLyGridMetrics
+    var flags: WatchLyCatalogFlags
+    let genreNames: [Int: String]
+    let play: (MediaItem) -> Void
+    let showDetails: (MediaItem) -> Void
 }
 
-private struct ContinueWatchingPosterCard: View {
-    let entry: WatchProgress
-    let isActive: Bool
-    let isCompact: Bool
-    let onResume: () -> Void
-    let onInfo: () -> Void
-    let onRemove: () -> Void
+// MARK: - Card Artwork
 
-    private var cardWidth: CGFloat { isCompact ? 132 : 172 }
-    private var cardHeight: CGFloat { isCompact ? 196 : 256 }
-
-    var body: some View {
-        ZStack {
-            Button(action: onResume) {
-                ZStack {
-                    CachedImage(url: entry.item.posterURL ?? entry.item.cardBackdropURL, contentMode: .fill) {
-                        posterFallback(entry.item.displayTitle)
-                    }
-                    .frame(width: cardWidth, height: cardHeight)
-                    .clipped()
-
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.50),
-                            .init(color: .black.opacity(isActive ? 0.58 : 0.34), location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-
-                    // Top-Right Frosted "HD" Badge on Every Card
-                    VStack {
-                        HStack {
-                            Spacer()
-                            Text("HD")
-                                .font(.system(size: isCompact ? 8.5 : 10, weight: .bold))
-                                .tracking(0.3)
-                                .foregroundStyle(.white.opacity(0.94))
-                                .padding(.horizontal, isCompact ? 6 : 7.5)
-                                .padding(.vertical, isCompact ? 2.5 : 3.5)
-                                .background(.black.opacity(0.54), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .stroke(.white.opacity(0.14), lineWidth: 0.7)
-                                )
-                        }
-                        .padding(isCompact ? 7 : 9)
-                        Spacer()
-                    }
-
-                    // Centered Frosted Play Button on Active Card (lightweight for 120fps scrolling)
-                    if isActive {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: isCompact ? 15 : 18, weight: .bold))
-                            .foregroundStyle(.white)
-                            .offset(x: 1.5)
-                            .frame(width: isCompact ? 44 : 52, height: isCompact ? 44 : 52)
-                            .background(.ultraThinMaterial, in: Circle())
-                            .overlay(Circle().fill(.white.opacity(0.18)))
-                            .overlay(Circle().stroke(.white.opacity(0.32), lineWidth: 1))
-                            .offset(y: isCompact ? -12 : -14)
-                            .transition(.scale(scale: 0.85).combined(with: .opacity))
-                    }
-
-                    // Flush Bottom Progress Bar inside Poster Rounded Frame
-                    VStack {
-                        Spacer()
-                        GeometryReader { barGeo in
-                            ZStack(alignment: .leading) {
-                                Rectangle()
-                                    .fill(.white.opacity(0.22))
-                                Rectangle()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [
-                                                Color(red: 1.0, green: 0.34, blue: 0.16),
-                                                WatchLyTheme.netflixRed
-                                            ],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        )
-                                    )
-                                    .frame(width: barGeo.size.width * CGFloat(min(0.96, max(0.06, entry.progress))))
-                            }
-                        }
-                        .frame(height: 3.5)
-                    }
-                }
-                .frame(width: cardWidth, height: cardHeight)
-            }
-            .buttonStyle(.plain)
-
-            // Floating Dark Frosted Glass Info Box on Active Card
-            if isActive {
-                VStack {
-                    Spacer()
-                    HStack(alignment: .center, spacing: 4) {
-                        Button(action: onResume) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.item.displayTitle)
-                                    .font(.system(size: isCompact ? 11.5 : 13.5, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                                Text(entry.overlaySubtitle)
-                                    .font(.system(size: isCompact ? 10 : 11.5, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.64))
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-
-                        Menu {
-                            Button(action: onResume) {
-                                Label("Resume Watching", systemImage: "play.fill")
-                            }
-                            Button(action: onInfo) {
-                                Label("More Info", systemImage: "info.circle")
-                            }
-                            Divider()
-                            Button(role: .destructive, action: onRemove) {
-                                Label("Remove from Row", systemImage: "trash")
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: isCompact ? 10.5 : 12, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.65))
-                                .frame(width: isCompact ? 20 : 24, height: 26)
-                                .contentShape(Rectangle())
-                        }
-                    }
-                    .padding(.horizontal, isCompact ? 8 : 11)
-                    .padding(.vertical, isCompact ? 7 : 9)
-                    .background(
-                        RoundedRectangle(cornerRadius: isCompact ? 9 : 11, style: .continuous)
-                            .fill(.ultraThinMaterial)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: isCompact ? 9 : 11, style: .continuous)
-                                    .fill(Color.black.opacity(0.58))
-                            )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: isCompact ? 9 : 11, style: .continuous)
-                            .stroke(.white.opacity(0.18), lineWidth: 1)
-                    )
-                    .padding(.horizontal, isCompact ? 6 : 8)
-                    .padding(.bottom, isCompact ? 8 : 10)
-                }
-                .frame(width: cardWidth, height: cardHeight)
-                .transition(.opacity.combined(with: .offset(y: 6)))
-            }
-        }
-        .frame(width: cardWidth, height: cardHeight)
-        .clipShape(RoundedRectangle(cornerRadius: isCompact ? 10 : 13, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: isCompact ? 10 : 13, style: .continuous)
-                .stroke(.white.opacity(isActive ? 0.24 : 0.10), lineWidth: isActive ? 1.2 : 0.8)
-        )
-        .shadow(
-            color: .black.opacity(isActive ? 0.65 : 0.35),
-            radius: isActive ? 14 : 6,
-            y: isActive ? 6 : 3
-        )
-        .scaleEffect(isActive ? (isCompact ? 1.045 : 1.065) : 1.0)
-        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: isActive)
-        .contextMenu {
-            Button(action: onResume) {
-                Label("Resume Watching", systemImage: "play.fill")
-            }
-            Button(action: onInfo) {
-                Label("More Info", systemImage: "info.circle")
-            }
-            Divider()
-            Button(role: .destructive, action: onRemove) {
-                Label("Remove from Continue Watching", systemImage: "trash")
-            }
-        }
-    }
-}
-
-// MARK: - 2. Iconic Netflix Giant-Numbered Top 10 Row
-
-struct Top10CarouselRow: View {
-    let title: String
-    let items: [MediaItem]
-    let onSelect: (MediaItem) -> Void
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isCompact: Bool { sizeClass == .compact }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 10 : 14) {
-            HStack(spacing: 8) {
-                NetflixTop10Badge(compact: true)
-                Text(title)
-                    .font(.system(size: isCompact ? 18.5 : 21, weight: .bold, design: .default))
-                    .tracking(-0.3)
-                    .foregroundStyle(.white)
-                Spacer()
-            }
-            .padding(.horizontal, isCompact ? 16 : 36)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .bottom, spacing: isCompact ? 14 : 20) {
-                    ForEach(Array(items.prefix(10).enumerated()), id: \.element.id) { idx, item in
-                        Button { onSelect(item) } label: {
-                            Top10Card(rank: idx + 1, item: item, isCompact: isCompact)
-                        }
-                        .buttonStyle(CinemaCardButtonStyle())
-                        .hoverEffect(.lift)
-                    }
-                }
-                .padding(.horizontal, isCompact ? 16 : 36)
-                .padding(.vertical, 6)
-            }
-        }
-    }
-}
-
-private struct Top10Card: View {
-    let rank: Int
+/// 16:9 artwork that always names the title: in the image itself, as a logo, or as text.
+struct CardArtwork: View {
     let item: MediaItem
-    let isCompact: Bool
+    let tmdb: TMDBService
+    let size: CGSize
+    var titleBottomInset: CGFloat = 10
 
-    private var posterW: CGFloat { isCompact ? 114 : 148 }
-    private var posterH: CGFloat { isCompact ? 168 : 220 }
+    @State private var artwork: MediaCardArtwork?
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            NetflixRankNumber(rank: rank, compact: isCompact)
-                .frame(
-                    width: isCompact ? (rank == 10 ? 78 : 58) : (rank == 10 ? 112 : 84),
-                    alignment: .leading
-                )
-                .offset(x: rank == 10 ? -4 : -2, y: isCompact ? 13 : 18)
+        let resolved = artwork ?? tmdb.cachedCardArtwork(for: item)
 
-            ZStack(alignment: .topLeading) {
-                CachedImage(url: item.posterURL, contentMode: .fill) {
-                    posterFallback(item.displayTitle)
+        WatchLyTheme.surfaceElevated
+            .overlay {
+                if let resolved, let imageURL = resolved.imageURL {
+                    CachedImage(
+                        url: imageURL,
+                        contentMode: .fill,
+                        placeholder: { imagePlaceholder(isTitled: resolved.imageIncludesTitle) },
+                        failure: { imagePlaceholder(isTitled: resolved.imageIncludesTitle) }
+                    )
+                } else {
+                    titlePlaceholder
                 }
-                .frame(width: posterW, height: posterH)
-                .clipped()
-
-                Image("WatchLyLogo")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: isCompact ? 17 : 20, height: isCompact ? 17 : 20)
-                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                    .shadow(color: .black.opacity(0.6), radius: 4)
-                    .padding(isCompact ? 6 : 8)
             }
-            .frame(width: posterW, height: posterH)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(.white.opacity(0.10), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.65), radius: 10, x: -5, y: 4)
-            .padding(.leading, isCompact ? (rank == 10 ? 52 : 40) : (rank == 10 ? 74 : 58))
-        }
-        .frame(height: posterH + 6)
-    }
-}
-
-// MARK: - 3. Wide 16:9 Netflix Landscape Cinema Row
-
-struct LandscapeCarouselRow: View {
-    let title: String
-    var badge: String? = nil
-    let items: [MediaItem]
-    var canLoadMore: Bool = false
-    var isLoadingMore: Bool = false
-    var onLoadMore: (() -> Void)? = nil
-    let onSelect: (MediaItem) -> Void
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isCompact: Bool { sizeClass == .compact }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 10 : 14) {
-            SectionRowHeader(title: title, subtitle: badge, canLoadMore: canLoadMore, isLoadingMore: isLoadingMore, onLoadMore: onLoadMore)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: isCompact ? 10 : 14) {
-                    ForEach(items) { item in
-                        Button { onSelect(item) } label: {
-                            LandscapeCinemaCard(item: item, isCompact: isCompact)
-                        }
-                        .buttonStyle(CinemaCardButtonStyle())
-                        .hoverEffect(.lift)
-                    }
-
-                    if canLoadMore, let onLoadMore {
-                        LoadMoreCard(
-                            width: isCompact ? 116 : 140,
-                            height: isCompact ? 132 : 162,
-                            isLoading: isLoadingMore,
-                            action: onLoadMore
-                        )
-                    }
+            .overlay(alignment: .bottomLeading) {
+                if let resolved, resolved.imageURL != nil, !resolved.imageIncludesTitle {
+                    titleOverlay(logoURL: resolved.logoURL)
                 }
-                .padding(.horizontal, isCompact ? 16 : 36)
-                .padding(.vertical, 4)
             }
-        }
-    }
-}
-
-private struct LandscapeCinemaCard: View {
-    let item: MediaItem
-    let isCompact: Bool
-
-    private var cardW: CGFloat { isCompact ? 236 : 288 }
-    private var cardH: CGFloat { isCompact ? 132 : 162 }
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            CachedImage(url: item.cardBackdropURL, contentMode: .fill) {
-                ShimmerView()
-            }
-            .frame(width: cardW, height: cardH)
+            .frame(width: size.width, height: size.height)
             .clipped()
+            .task(id: item.key) {
+                artwork = await tmdb.cardArtwork(for: item)
+            }
+    }
 
+    // Without a title in the artwork, the overlay already names the card while the image loads
+    @ViewBuilder
+    private func imagePlaceholder(isTitled: Bool) -> some View {
+        if isTitled {
+            titlePlaceholder
+        } else {
+            WatchLyTheme.surfaceElevated
+        }
+    }
+
+    private var titlePlaceholder: some View {
+        Text(item.displayTitle)
+            .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+            .foregroundStyle(WatchLyTheme.textSecondary)
+            .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .minimumScaleFactor(0.7)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(WatchLyTheme.surfaceElevated)
+    }
+
+    private func titleOverlay(logoURL: URL?) -> some View {
+        ZStack(alignment: .bottomLeading) {
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.35),
-                    .init(color: .black.opacity(0.55), location: 0.72),
-                    .init(color: .black.opacity(0.88), location: 1.0)
+                    .init(color: .black.opacity(0.82), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
 
-            VStack {
-                HStack {
-                    Image("WatchLyLogo")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: isCompact ? 18 : 20, height: isCompact ? 18 : 20)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .shadow(color: .black.opacity(0.6), radius: 4)
-                    Spacer()
-                    if let rating = item.formattedRating {
-                        HStack(spacing: 3) {
-                            Image(systemName: "star.fill")
-                                .font(.system(size: 8.5))
-                                .foregroundStyle(.yellow)
-                            Text(rating)
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 3.5)
-                        .background(.black.opacity(0.62), in: Capsule())
-                    }
-                }
-                Spacer()
-            }
-            .padding(isCompact ? 8 : 10)
-
-            VStack(alignment: .leading, spacing: 2.5) {
+            WatchLyTitleLogo(
+                logoURL: logoURL,
+                title: item.displayTitle,
+                maxWidth: size.width * 0.58,
+                maxHeight: size.height * 0.36,
+                alignment: .bottomLeading
+            ) {
                 Text(item.displayTitle)
-                    .font(.system(size: isCompact ? 13.5 : 15, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .shadow(color: .black.opacity(0.75), radius: 6, y: 1)
-
-                HStack(spacing: 6) {
-                    if let match = item.matchScore {
-                        Text("\(match)% Match")
-                            .font(.system(size: isCompact ? 10.5 : 11.5, weight: .bold))
-                            .foregroundStyle(WatchLyTheme.matchGreen)
-                    }
-                    if !item.year.isEmpty {
-                        Text(item.year)
-                            .font(.system(size: isCompact ? 10.5 : 11.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.72))
-                    }
-                    Text(item.isTV ? "Series" : "Movie")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.62))
-                }
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
             }
-            .padding(isCompact ? 10 : 12)
+            .padding(.horizontal, 12)
+            .padding(.bottom, titleBottomInset)
         }
-        .frame(width: cardW, height: cardH)
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .stroke(.white.opacity(0.10), lineWidth: 1)
-        )
     }
 }
 
-// MARK: - 4. Crisp 2:3 Tall Netflix Poster Carousel Row (Clean Artwork, Zero Clutter!)
+// MARK: - Card
 
-struct PosterCarouselRow: View {
-    let title: String
-    var badge: String? = nil
-    let items: [MediaItem]
-    var canLoadMore: Bool = false
-    var isLoadingMore: Bool = false
-    var onLoadMore: (() -> Void)? = nil
-    let onSelect: (MediaItem) -> Void
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isCompact: Bool { sizeClass == .compact }
+struct ArtworkCard: View {
+    let item: MediaItem
+    let size: CGSize
+    let context: WatchLyCatalogContext
+    var resume: WatchProgress? = nil
+    var onResume: (() -> Void)? = nil
+    var onRemove: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 10 : 14) {
-            SectionRowHeader(title: title, subtitle: badge, canLoadMore: canLoadMore, isLoadingMore: isLoadingMore, onLoadMore: onLoadMore)
+        let ribbon = resume == nil ? context.flags.ribbon(for: item) : nil
+        let isTopTen = context.flags.isTopTen(item)
+        let shape = RoundedRectangle(cornerRadius: WatchLyRadius.card, style: .continuous)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: isCompact ? 10 : 14) {
-                    ForEach(items) { item in
-                        Button { onSelect(item) } label: {
-                            NetflixPosterCard(item: item, showTitleFooter: !isCompact)
-                                .frame(width: isCompact ? 116 : 162)
-                        }
-                        .buttonStyle(CinemaCardButtonStyle())
-                        .hoverEffect(.lift)
-                    }
-
-                    if canLoadMore, let onLoadMore {
-                        LoadMoreCard(
-                            width: isCompact ? 110 : 140,
-                            height: isCompact ? 174 : 242,
-                            isLoading: isLoadingMore,
-                            action: onLoadMore
-                        )
-                    }
+        Button {
+            if let onResume {
+                onResume()
+            } else {
+                context.showDetails(item)
+            }
+        } label: {
+            CardArtwork(item: item, tmdb: context.tmdb, size: size, titleBottomInset: ribbon == nil ? 10 : 26)
+                .overlay(alignment: .topLeading) {
+                    if isTopTen { TopTenBadge() }
                 }
-                .padding(.horizontal, isCompact ? 16 : 36)
-                .padding(.vertical, 4)
+                .overlay(alignment: .bottom) {
+                    if let ribbon { CardRibbon(text: ribbon) }
+                }
+                .clipShape(shape)
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: WatchLyRadius.card))
+        .contentShape(.contextMenuPreview, shape)
+        .contextMenu {
+            CardMenu(item: item, context: context, onResume: onResume, onRemove: onRemove)
+        } preview: {
+            CardPreview(item: item, progress: resume, context: context)
+        }
+        .accessibilityLabel(spokenLabel(ribbon: ribbon, isTopTen: isTopTen))
+    }
+
+    private func spokenLabel(ribbon: String?, isTopTen: Bool) -> String {
+        var parts = [resume == nil ? item.displayTitle : "Resume \(item.displayTitle)"]
+        if let resume {
+            parts.append(contentsOf: [resume.episodeLabel, resume.timeLabel].compactMap { $0 })
+        } else {
+            parts.append(item.kind)
+            if !item.year.isEmpty { parts.append(item.year) }
+        }
+        if isTopTen { parts.append("Top 10") }
+        if let ribbon { parts.append(ribbon) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+struct CardMenu: View {
+    let item: MediaItem
+    let context: WatchLyCatalogContext
+    var onResume: (() -> Void)? = nil
+    var onRemove: (() -> Void)? = nil
+
+    var body: some View {
+        Button {
+            if let onResume {
+                onResume()
+            } else {
+                context.play(item)
+            }
+        } label: {
+            Label(context.store.progressFor(item) == nil ? "Play" : "Resume", systemImage: "play.fill")
+        }
+        Button {
+            context.showDetails(item)
+        } label: {
+            Label("More Info", systemImage: "info.circle")
+        }
+        Divider()
+        Button {
+            context.store.toggleSaved(item)
+        } label: {
+            context.store.isSaved(item)
+                ? Label("Remove from My List", systemImage: "checkmark")
+                : Label("Add to My List", systemImage: "plus")
+        }
+        Button {
+            context.store.toggleLiked(item)
+        } label: {
+            context.store.isLiked(item)
+                ? Label("Remove Like", systemImage: "hand.thumbsup.fill")
+                : Label("Like", systemImage: "hand.thumbsup")
+        }
+        if let onRemove {
+            Divider()
+            Button(role: .destructive, action: onRemove) {
+                Label("Remove from Continue Watching", systemImage: "xmark")
             }
         }
     }
 }
 
-struct NetflixPosterCard: View {
+/// The facts shown above the long-press menu. The menu below it holds the actions.
+private struct CardPreview: View {
     let item: MediaItem
-    var showTitleFooter: Bool = true
+    let progress: WatchProgress?
+    let context: WatchLyCatalogContext
+
+    @State private var loadedDetail: MediaDetail?
+
+    private var detail: MediaDetail? {
+        loadedDetail ?? context.tmdb.cachedDetails(for: item)
+    }
+
+    var body: some View {
+        let width = min(360, context.metrics.width - 48)
+
+        VStack(alignment: .leading, spacing: 0) {
+            CardArtwork(item: item, tmdb: context.tmdb, size: CGSize(width: width, height: (width * 9 / 16).rounded()))
+
+            VStack(alignment: .leading, spacing: 11) {
+                if let progress {
+                    progressLines(progress)
+                } else {
+                    factLines
+                }
+            }
+            .padding(15)
+        }
+        .frame(width: width, alignment: .leading)
+        .background(WatchLyTheme.surface)
+        .task(id: item.key) {
+            loadedDetail = try? await context.tmdb.details(for: item)
+        }
+    }
+
+    private func progressLines(_ progress: WatchProgress) -> some View {
+        Group {
+            Text(progress.episodeLabel ?? item.displayTitle)
+                .watchLyFont(size: 14.5, weight: .semibold, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .lineLimit(2)
+
+            HStack(spacing: 10) {
+                WatchedBar(progress: progress.progress, height: 2, track: WatchLyTheme.textMuted)
+                if let time = progress.timeLabel {
+                    Text(time)
+                        .watchLyFont(size: 13.5, weight: .medium, relativeTo: .footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(WatchLyTheme.textSecondary)
+                }
+            }
+        }
+    }
+
+    private var factLines: some View {
+        Group {
+            HStack(spacing: 8) {
+                Text(item.isTV ? "Series" : "Movie")
+                if let age = detail?.certification {
+                    AgeRatingBox(text: age)
+                }
+                if let length = detail?.lengthLabel {
+                    Text(length)
+                } else if !item.year.isEmpty {
+                    Text(item.year)
+                }
+            }
+            .watchLyFont(size: 14, relativeTo: .subheadline)
+            .foregroundStyle(WatchLyTheme.textSecondary)
+            .lineLimit(1)
+
+            DottedList(values: genres)
+        }
+    }
+
+    private var genres: [String] {
+        let names = detail?.genres?.map(\.name) ?? (item.genreIds ?? []).compactMap { context.genreNames[$0] }
+        return Array(names.prefix(3))
+    }
+}
+
+struct DottedList: View {
+    let values: [String]
+    var size: CGFloat = 14
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                if index > 0 {
+                    Circle()
+                        .fill(WatchLyTheme.textMuted)
+                        .frame(width: 4, height: 4)
+                        .accessibilityHidden(true)
+                }
+                Text(value)
+            }
+        }
+        .watchLyFont(size: size, relativeTo: .subheadline)
+        .foregroundStyle(WatchLyTheme.textPrimary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
+}
+
+// MARK: - Rails
+
+struct ArtworkRail: View {
+    let title: String
+    let items: [MediaItem]
+    let context: WatchLyCatalogContext
+    var loadMoreFailed = false
+    /// Called as the last titles scroll into view; nil once there is nothing left to load.
+    var onLoadMore: (() -> Void)? = nil
+
+    var body: some View {
+        let size = CGSize(width: context.metrics.cardWidth, height: context.metrics.cardHeight)
+
+        RailSection(title: title, metrics: context.metrics) {
+            ForEach(items, id: \.key) { item in
+                ArtworkCard(item: item, size: size, context: context)
+                    .onAppear {
+                        if items.suffix(4).contains(where: { $0.key == item.key }) && !loadMoreFailed { onLoadMore?() }
+                    }
+            }
+
+            if let onLoadMore {
+                MoreTitlesCard(size: size, hasFailed: loadMoreFailed, retry: onLoadMore)
+            }
+        }
+    }
+}
+
+struct ContinueWatchingRail: View {
+    let entries: [WatchProgress]
+    let context: WatchLyCatalogContext
+    let onResume: (WatchProgress) -> Void
+    let onRemove: (WatchProgress) -> Void
+
+    var body: some View {
+        let size = CGSize(width: context.metrics.cardWidth, height: context.metrics.cardHeight)
+
+        RailSection(title: "Continue Watching", metrics: context.metrics) {
+            ForEach(entries) { entry in
+                VStack(spacing: 0) {
+                    ArtworkCard(
+                        item: entry.item,
+                        size: size,
+                        context: context,
+                        resume: entry,
+                        onResume: { onResume(entry) },
+                        onRemove: { onRemove(entry) }
+                    )
+                    WatchedBar(progress: entry.progress)
+                        .frame(width: size.width * 0.6)
+                        .padding(.top, 5)
+                    footer(for: entry)
+                }
+                .frame(width: size.width)
+            }
+        }
+    }
+
+    // Touch has no hover, so the options need a control of their own instead of only a long press
+    private func footer(for entry: WatchProgress) -> some View {
+        HStack(spacing: 4) {
+            Text(entry.episodeLabel ?? entry.timeLabel ?? entry.item.displayTitle)
+                .watchLyFont(size: 13.5, relativeTo: .footnote)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+
+            Spacer(minLength: 0)
+
+            Menu {
+                CardMenu(
+                    item: entry.item,
+                    context: context,
+                    onResume: { onResume(entry) },
+                    onRemove: { onRemove(entry) }
+                )
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                    .frame(width: WatchLyTheme.minTapTarget, height: WatchLyTheme.minTapTarget, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Options for \(entry.item.displayTitle)")
+        }
+    }
+}
+
+struct TopTenRail: View {
+    let title: String
+    let items: [MediaItem]
+    let context: WatchLyCatalogContext
+    var hasFilledNumerals = false
+
+    var body: some View {
+        let cellWidth = context.metrics.cardWidth
+        let posterSize = CGSize(width: (cellWidth / 2).rounded(), height: (cellWidth * 0.75).rounded())
+
+        RailSection(title: title, metrics: context.metrics) {
+            ForEach(Array(items.prefix(10).enumerated()), id: \.element.key) { index, item in
+                TopTenCell(
+                    rank: index + 1,
+                    item: item,
+                    cellWidth: cellWidth,
+                    posterSize: posterSize,
+                    hasFilledNumeral: hasFilledNumerals,
+                    context: context
+                )
+            }
+        }
+    }
+}
+
+private struct TopTenCell: View {
+    let rank: Int
+    let item: MediaItem
+    /// The widest a cell gets; one with a narrow numeral hugs it instead of leaving a gap.
+    let cellWidth: CGFloat
+    let posterSize: CGSize
+    let hasFilledNumeral: Bool
+    let context: WatchLyCatalogContext
+
+    var body: some View {
+        let ribbon = context.flags.ribbon(for: item)
+        let overlap: CGFloat = 12
+        let slot = CGSize(width: cellWidth - posterSize.width + overlap, height: posterSize.height - 6)
+        let numeralWidth = RankNumeralShape.drawnWidth(rank: rank, in: slot)
+
+        Button {
+            context.showDetails(item)
+        } label: {
+            ZStack(alignment: .leading) {
+                RankNumeral(rank: rank, isFilled: hasFilledNumeral)
+                    .frame(width: numeralWidth, height: slot.height)
+
+                WatchLyTheme.surfaceElevated
+                    .overlay {
+                        CachedImage(
+                            url: item.posterURL,
+                            contentMode: .fill,
+                            placeholder: { posterTitle },
+                            failure: { posterTitle }
+                        )
+                    }
+                    .frame(width: posterSize.width, height: posterSize.height)
+                    .overlay(alignment: .bottom) {
+                        if let ribbon { CardRibbon(text: ribbon) }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.card, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .frame(width: numeralWidth - overlap + posterSize.width, height: posterSize.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: WatchLyRadius.card))
+        .contextMenu {
+            CardMenu(item: item, context: context)
+        } preview: {
+            CardPreview(item: item, progress: nil, context: context)
+        }
+        .accessibilityLabel(["Number \(rank)", item.displayTitle, ribbon].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    private var posterTitle: some View {
+        Text(item.displayTitle)
+            .font(.system(size: 12.5, weight: .semibold))
+            .foregroundStyle(WatchLyTheme.textSecondary)
+            .multilineTextAlignment(.center)
+            .lineLimit(4)
+            .padding(8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(WatchLyTheme.surfaceElevated)
+    }
+}
+
+private struct RailSection<Content: View>: View {
+    let title: String
+    let metrics: WatchLyGridMetrics
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            ZStack(alignment: .bottomLeading) {
-                CachedImage(url: item.posterURL, contentMode: .fill) {
-                    posterFallback(item.displayTitle)
-                }
-                .aspectRatio(2.0 / 3.0, contentMode: .fill)
-                .clipped()
+            Text(title)
+                .watchLyFont(size: metrics.headingSize, weight: .semibold, relativeTo: .title3)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, metrics.sidePadding)
 
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.45)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
-                .frame(height: 54)
-
-                HStack {
-                    Spacer()
-                    if let rating = item.formattedRating {
-                        HStack(spacing: 3) {
-                            Image(systemName: "star.fill")
-                                .font(.system(size: 8))
-                                .foregroundStyle(.yellow)
-                            Text(rating)
-                                .font(.system(size: 9.5, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(.black.opacity(0.68), in: Capsule())
-                    }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: metrics.gap) {
+                    content()
                 }
-                .padding(7)
+                .scrollTargetLayout()
+                // Room for the focus ring, which the scroll view would otherwise clip
+                .padding(.vertical, 4)
             }
-            .aspectRatio(2.0 / 3.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 7.5, style: .continuous)
-                    .stroke(.white.opacity(0.09), lineWidth: 1)
-            )
-
-            if showTitleFooter {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.displayTitle)
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(1)
-                    HStack(spacing: 5) {
-                        if let match = item.matchScore {
-                            Text("\(match)%")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(WatchLyTheme.matchGreen)
-                        }
-                        if !item.year.isEmpty {
-                            Text(item.year)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(WatchLyTheme.textMuted)
-                        }
-                    }
-                }
-            }
+            .contentMargins(.horizontal, metrics.sidePadding, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
         }
     }
 }
 
-// MARK: - 5. Responsive Adaptive Poster Grid (3-Col Netflix iPhone, Adaptive Multi-Col iPad)
+/// The end of a row that has more to load: a spinner while titles arrive, or a retry if they did not.
+private struct MoreTitlesCard: View {
+    let size: CGSize
+    let hasFailed: Bool
+    let retry: () -> Void
 
-struct CatalogPosterGrid: View {
+    var body: some View {
+        if hasFailed {
+            Button(action: retry) {
+                VStack(spacing: 8) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 20, weight: .semibold))
+                        .accessibilityHidden(true)
+                    Text(loadFailedTitle)
+                        .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 10)
+                }
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .frame(width: size.width, height: size.height)
+                .background(WatchLyTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: WatchLyRadius.card, style: .continuous))
+            }
+            .buttonStyle(WatchLyControlStyle(cornerRadius: WatchLyRadius.card))
+        } else {
+            ProgressView()
+                .frame(width: size.width / 2, height: size.height)
+                .accessibilityLabel("Loading more titles")
+        }
+    }
+}
+
+private let loadFailedTitle = "Could not load more. Try again"
+
+// MARK: - Grid
+
+struct ArtworkGrid: View {
     let items: [MediaItem]
-    var canLoadMore: Bool = false
-    var isLoadingMore: Bool = false
-    var onLoadMore: (() -> Void)? = nil
-    let onSelect: (MediaItem) -> Void
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isCompact: Bool { sizeClass == .compact }
-
-    private var columns: [GridItem] {
-        if isCompact {
-            return Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
-        }
-        return [GridItem(.adaptive(minimum: 158, maximum: 205), spacing: 16, alignment: .top)]
-    }
-
-    var body: some View {
-        VStack(spacing: isCompact ? 20 : 28) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: isCompact ? 12 : 24) {
-                ForEach(items) { item in
-                    Button { onSelect(item) } label: {
-                        NetflixPosterCard(item: item, showTitleFooter: !isCompact)
-                    }
-                    .buttonStyle(CinemaCardButtonStyle())
-                    .hoverEffect(.lift)
-                }
-            }
-            .padding(.horizontal, isCompact ? 16 : 36)
-
-            if canLoadMore, let onLoadMore {
-                Button(action: onLoadMore) {
-                    HStack(spacing: 10) {
-                        if isLoadingMore {
-                            ProgressView().tint(.white).controlSize(.small)
-                        }
-                        Text(isLoadingMore ? "Loading more titles..." : "Load More Titles")
-                            .font(.system(size: 14, weight: .bold))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 26)
-                    .frame(height: 44)
-                    .background(WatchLyTheme.surfaceElevated, in: Capsule())
-                    .overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 1))
-                }
-                .buttonStyle(CinemaCardButtonStyle())
-                .disabled(isLoadingMore)
-                .padding(.bottom, 12)
-            }
-        }
-    }
-}
-
-// MARK: - Shared Row Helpers & Skeletons
-
-struct SectionRowHeader: View {
-    let title: String
-    let subtitle: String?
-    var canLoadMore: Bool = false
-    var isLoadingMore: Bool = false
+    let context: WatchLyCatalogContext
+    var loadMoreFailed = false
+    /// Called as the last titles scroll into view; nil once there is nothing left to load.
     var onLoadMore: (() -> Void)? = nil
 
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isCompact: Bool { sizeClass == .compact }
-
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.system(size: isCompact ? 18.5 : 21, weight: .bold, design: .default))
-                .tracking(-0.3)
-                .foregroundStyle(.white)
-
-            if let subtitle {
-                Text(subtitle)
-                    .font(.system(size: isCompact ? 10.5 : 12, weight: .bold))
-                    .foregroundStyle(WatchLyTheme.netflixRed)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2.5)
-                    .background(WatchLyTheme.netflixRed.opacity(0.16), in: Capsule())
-            }
-
-            Spacer()
-
-            if canLoadMore, let onLoadMore {
-                Button(action: onLoadMore) {
-                    HStack(spacing: 5) {
-                        if isLoadingMore {
-                            ProgressView().controlSize(.mini).tint(.white)
-                        }
-                        Text("Explore More")
-                            .font(.system(size: isCompact ? 12 : 13, weight: .semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .bold))
-                    }
-                    .foregroundStyle(.white.opacity(0.72))
-                }
-                .buttonStyle(.plain)
-                .disabled(isLoadingMore)
-            }
-        }
-        .padding(.horizontal, isCompact ? 16 : 36)
-    }
-}
-
-private struct LoadMoreCard: View {
-    let width: CGFloat
-    let height: CGFloat
-    let isLoading: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 10) {
-                if isLoading {
-                    ProgressView().tint(.white)
-                } else {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 26))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-                Text(isLoading ? "Loading" : "Load More")
-                    .font(.system(size: 12.5, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.82))
-            }
-            .frame(width: width, height: height)
-            .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
-            )
-        }
-        .buttonStyle(CinemaCardButtonStyle())
-        .disabled(isLoading)
-    }
-}
-
-private func posterFallback(_ title: String) -> some View {
-    ZStack {
-        LinearGradient(
-            colors: [WatchLyTheme.surfaceElevated, WatchLyTheme.surface],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
+        let metrics = context.metrics
+        let size = CGSize(width: metrics.gridCardWidth, height: (metrics.gridCardWidth * 9 / 16).rounded())
+        let columns = Array(
+            repeating: GridItem(.fixed(size.width), spacing: metrics.gap, alignment: .top),
+            count: metrics.gridColumns
         )
-        VStack(spacing: 8) {
-            Image("WatchLyLogo")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 28, height: 28)
-                .opacity(0.4)
-            Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.55))
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .padding(.horizontal, 8)
-        }
-    }
-}
 
-// MARK: - Netflix Dark Shimmer Loading Skeleton
-
-struct HomeLoadingSkeleton: View {
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    private var isCompact: Bool { sizeClass == .compact }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 24 : 34) {
-            ShimmerView()
-                .frame(height: isCompact ? 470 : 540)
-
-            ForEach(0..<3, id: \.self) { rowIdx in
-                VStack(alignment: .leading, spacing: 12) {
-                    ShimmerView()
-                        .frame(width: isCompact ? 160 : 210, height: 20)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                        .padding(.horizontal, isCompact ? 16 : 36)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: isCompact ? 10 : 14) {
-                            ForEach(0..<5, id: \.self) { _ in
-                                ShimmerView()
-                                    .frame(
-                                        width: rowIdx == 0 ? (isCompact ? 236 : 288) : (isCompact ? 116 : 162),
-                                        height: rowIdx == 0 ? (isCompact ? 132 : 162) : (isCompact ? 174 : 242)
-                                    )
-                                    .clipShape(RoundedRectangle(cornerRadius: 9))
+        VStack(spacing: 28) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: metrics.isCompact ? 10 : 16) {
+                ForEach(items, id: \.key) { item in
+                    ArtworkCard(item: item, size: size, context: context)
+                        .onAppear {
+                            // Two rows ahead, so the next page is usually there before the reader is
+                            if items.suffix(metrics.gridColumns * 2).contains(where: { $0.key == item.key }) && !loadMoreFailed {
+                                onLoadMore?()
                             }
                         }
-                        .padding(.horizontal, isCompact ? 16 : 36)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let onLoadMore {
+                if loadMoreFailed {
+                    WatchLyActionButton(title: loadFailedTitle, isPrimary: false, action: onLoadMore)
+                } else {
+                    ProgressView()
+                        .frame(height: 44)
+                        .accessibilityLabel("Loading more titles")
+                }
+            }
+        }
+        .padding(.horizontal, metrics.sidePadding)
+    }
+}
+
+// MARK: - Genre and Country Shelves
+
+/// A Home row described by TMDB discover filters and loaded only once it scrolls into view.
+struct WatchLyShelf: Identifiable {
+    let title: String
+    let type: String
+    let filters: [String: String]
+
+    var id: String { title }
+
+    private static func movies(_ title: String, _ filters: [String: String]) -> WatchLyShelf {
+        WatchLyShelf(title: title, type: "movie", filters: filters)
+    }
+
+    private static func series(_ title: String, _ filters: [String: String]) -> WatchLyShelf {
+        WatchLyShelf(title: title, type: "tv", filters: filters)
+    }
+
+    // Numbers are TMDB ids for genres, networks, and companies
+    static let home: [WatchLyShelf] = [
+        movies("Action Movies", ["with_genres": "28"]),
+        series("Korean Dramas", ["with_genres": "18", "with_original_language": "ko"]),
+        movies("Horror Movies", ["with_genres": "27"]),
+        series("Series from Netflix", ["with_networks": "213"]),
+        movies("Comedy Movies", ["with_genres": "35"]),
+        series("Crime Series", ["with_genres": "80"]),
+        movies("Marvel Studios Movies", ["with_companies": "420"]),
+        series("Chinese Dramas", ["with_genres": "18", "with_original_language": "zh"]),
+        movies("Science Fiction Movies", ["with_genres": "878"]),
+        series("Series from HBO", ["with_networks": "49"]),
+        movies("Romance Movies", ["with_genres": "10749"]),
+        movies("Korean Movies", ["with_original_language": "ko"]),
+        series("Sci-Fi & Fantasy Series", ["with_genres": "10765"]),
+        movies("Animated Movies", ["with_genres": "16"]),
+        movies("Thriller Movies", ["with_genres": "53"]),
+        series("Series from Disney+", ["with_networks": "2739"]),
+        movies("Hindi Movies", ["with_original_language": "hi"]),
+        series("Comedy Series", ["with_genres": "35"]),
+        movies("Adventure Movies", ["with_genres": "12"]),
+        series("Thai Series", ["with_original_language": "th"]),
+        movies("Family Movies", ["with_genres": "10751"]),
+        series("Turkish Dramas", ["with_genres": "18", "with_original_language": "tr"]),
+        movies("Movies from the 2000s", ["primary_release_date.gte": "2000-01-01", "primary_release_date.lte": "2009-12-31"]),
+        movies("Movies from the 1990s", ["primary_release_date.gte": "1990-01-01", "primary_release_date.lte": "1999-12-31"]),
+        series("Reality Series", ["with_genres": "10764"]),
+        movies("Documentaries", ["with_genres": "99"])
+    ]
+}
+
+@MainActor
+final class WatchLyShelfModel: ObservableObject {
+    struct Shelf {
+        var items: [MediaItem] = []
+        var page = 0
+        var isLoading = false
+        var hasFailed = false
+        var hasMore = true
+    }
+
+    @Published private(set) var shelves: [String: Shelf] = [:]
+    @Published private(set) var generation = 0
+
+    func reset() {
+        shelves = [:]
+        generation += 1
+    }
+
+    // Runs outside the row's own task, so scrolling past a row does not cancel its request
+    func loadNextPage(of shelf: WatchLyShelf, from tmdb: TMDBService) {
+        var state = shelves[shelf.id] ?? Shelf()
+        guard !state.isLoading, state.hasMore else { return }
+        state.isLoading = true
+        state.hasFailed = false
+        shelves[shelf.id] = state
+
+        let startedIn = generation
+        let page = state.page + 1
+        Task {
+            let result = try? await tmdb.discover(shelf.type, filters: shelf.filters, page: page)
+            guard generation == startedIn, var state = shelves[shelf.id] else { return }
+            state.isLoading = false
+            if let result {
+                var seen = Set(state.items.map(\.key))
+                state.items += result.filter { seen.insert($0.key).inserted }
+                state.page = page
+                state.hasMore = result.count >= 20
+            } else {
+                state.hasFailed = true
+            }
+            shelves[shelf.id] = state
+        }
+    }
+}
+
+struct ShelfRail: View {
+    let shelf: WatchLyShelf
+    let context: WatchLyCatalogContext
+    @ObservedObject var model: WatchLyShelfModel
+
+    var body: some View {
+        let state = model.shelves[shelf.id] ?? WatchLyShelfModel.Shelf()
+        let size = CGSize(width: context.metrics.cardWidth, height: context.metrics.cardHeight)
+
+        Group {
+            if !state.items.isEmpty {
+                ArtworkRail(
+                    title: shelf.title,
+                    items: state.items,
+                    context: context,
+                    loadMoreFailed: state.hasFailed,
+                    onLoadMore: state.hasMore ? { model.loadNextPage(of: shelf, from: context.tmdb) } : nil
+                )
+            } else if state.hasFailed {
+                RailSection(title: shelf.title, metrics: context.metrics) {
+                    MoreTitlesCard(size: size, hasFailed: true) {
+                        model.loadNextPage(of: shelf, from: context.tmdb)
                     }
                 }
+            } else if state.page == 0 {
+                RailSection(title: shelf.title, metrics: context.metrics) {
+                    ForEach(0..<6, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: WatchLyRadius.card, style: .continuous)
+                            .fill(WatchLyTheme.surfaceElevated)
+                            .frame(width: size.width, height: size.height)
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
+        }
+        .task(id: model.generation) {
+            if state.page == 0 && !state.hasFailed {
+                model.loadNextPage(of: shelf, from: context.tmdb)
             }
         }
     }
 }
 
-#if DEBUG
-private enum WatchLyPreviewSamples {
-    static let items: [MediaItem] = [
-        MediaItem(id: 1, title: "Bad Day", name: nil, overview: "A thrilling race against time across the city.", posterPath: nil, backdropPath: nil, voteAverage: 7.8, releaseDate: "2026-04-12", firstAirDate: nil, mediaType: "movie", genreIds: [28, 53], originalLanguage: "en", popularity: 980),
-        MediaItem(id: 2, title: "Avengers: Doomsday", name: nil, overview: "Heroes across universes unite against an existential threat.", posterPath: nil, backdropPath: nil, voteAverage: 8.6, releaseDate: "2026-05-01", firstAirDate: nil, mediaType: "movie", genreIds: [28, 878], originalLanguage: "en", popularity: 1200),
-        MediaItem(id: 3, title: nil, name: "Running Man", overview: "Korea's iconic variety show full of missions and laughter.", posterPath: nil, backdropPath: nil, voteAverage: 8.1, releaseDate: nil, firstAirDate: "2010-07-11", mediaType: "tv", genreIds: [35], originalLanguage: "ko", popularity: 890),
-        MediaItem(id: 4, title: "Kingsman: The Golden Circle", name: nil, overview: "An alliance of secret spy agencies faces a ruthless mastermind.", posterPath: nil, backdropPath: nil, voteAverage: 7.4, releaseDate: "2017-09-20", firstAirDate: nil, mediaType: "movie", genreIds: [28, 35], originalLanguage: "en", popularity: 720)
-    ]
+// MARK: - Loading Skeleton
 
-    static let continueWatching: [WatchProgress] = [
-        WatchProgress(item: items[0], season: 1, episode: 1, episodeTitle: nil, progress: 0.34, watchedSeconds: 1800, durationSeconds: 5400, lastWatched: Date()),
-        WatchProgress(item: items[1], season: 1, episode: 1, episodeTitle: nil, progress: 0.58, watchedSeconds: 3600, durationSeconds: 6200, lastWatched: Date().addingTimeInterval(-3600)),
-        WatchProgress(item: items[2], season: 1, episode: 4, episodeTitle: "Mission Impossible", progress: 0.22, watchedSeconds: 900, durationSeconds: 4200, lastWatched: Date().addingTimeInterval(-7200)),
-        WatchProgress(item: items[3], season: 1, episode: 1, episodeTitle: nil, progress: 0.72, watchedSeconds: 4200, durationSeconds: 5800, lastWatched: Date().addingTimeInterval(-9000))
-    ]
-}
+struct HomeLoadingSkeleton: View {
+    let metrics: WatchLyGridMetrics
+    let heroSize: CGSize
 
-#Preview("Continue Watching & Top 10", traits: .landscapeLeft) {
-    ScrollView {
-        VStack(alignment: .leading, spacing: 32) {
-            ContinueWatchingRow(
-                entries: WatchLyPreviewSamples.continueWatching,
-                onResume: { _ in },
-                onInfo: { _ in },
-                onRemove: { _ in }
-            )
-            Top10CarouselRow(title: "Top 10 Movies Today", items: WatchLyPreviewSamples.items) { _ in }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 36) {
+            ShimmerView()
+                .frame(width: heroSize.width, height: heroSize.height)
+                .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.hero, style: .continuous))
+
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 12) {
+                    ShimmerView()
+                        .frame(width: 180, height: 18)
+                        .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.tag))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: metrics.gap) {
+                            ForEach(0..<6, id: \.self) { _ in
+                                ShimmerView()
+                                    .frame(width: metrics.cardWidth, height: metrics.cardHeight)
+                                    .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.card, style: .continuous))
+                            }
+                        }
+                    }
+                    .scrollDisabled(true)
+                    .scrollClipDisabled()
+                }
+            }
         }
-        .padding(.vertical, 28)
+        .padding(.horizontal, metrics.sidePadding)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading catalog")
     }
-    .background(WatchLyTheme.canvas)
-    .preferredColorScheme(.dark)
 }
-#endif

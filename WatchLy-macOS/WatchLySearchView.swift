@@ -1,394 +1,297 @@
 import SwiftUI
 
-private enum SearchMediaFilter: String, CaseIterable, Identifiable {
-    case all = "All"
-    case movies = "Movies"
-    case series = "Series"
-    var id: String { rawValue }
-}
-
-enum WatchLyCategoryPick {
+enum WatchLyCategoryPick: Equatable {
     case indonesian
     case anime
     case genre(MediaGenre)
+
+    var title: String {
+        switch self {
+        case .indonesian: return "Indonesian"
+        case .anime: return "Anime"
+        case .genre(let genre): return genre.name
+        }
+    }
 }
 
+enum MediaKindFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case movies = "Movies"
+    case series = "Series"
+
+    var id: String { rawValue }
+
+    func apply(to items: [MediaItem]) -> [MediaItem] {
+        switch self {
+        case .all: return items
+        case .movies: return items.filter { !$0.isTV }
+        case .series: return items.filter(\.isTV)
+        }
+    }
+}
+
+/// The page under the nav while the search field is open. The field itself lives in the nav.
 struct WatchLySearchView: View {
-    @ObservedObject var tmdb: TMDBService
+    private enum Phase {
+        case idle
+        case searching
+        case loaded(query: String, items: [MediaItem])
+        case failed(String)
+    }
+
+    private struct Request: Equatable {
+        let query: String
+        let attempt: Int
+    }
+
+    @Binding var query: String
+    @Binding var isScrolled: Bool
     let trending: [MediaItem]
     let movieGenres: [MediaGenre]
-    let isFullScreen: Bool
-    let onSelectItem: (MediaItem) -> Void
-    let onPlayItem: (MediaItem) -> Void
+    let context: WatchLyCatalogContext
     let onPickCategory: (WatchLyCategoryPick) -> Void
-    let onDismiss: () -> Void
 
-    @State private var query = ""
-    @State private var filter: SearchMediaFilter = .all
-    @State private var results: [MediaItem] = []
-    @State private var searching = false
-    @State private var error: String?
-    @State private var contentVisible = false
-    @FocusState private var isSearchFocused: Bool
+    @State private var phase: Phase = .idle
+    @State private var filter: MediaKindFilter = .all
+    @State private var attempt = 0
 
-    private let hPad: CGFloat = 36
-
-    private var filteredResults: [MediaItem] {
-        switch filter {
-        case .all: return results
-        case .movies: return results.filter { !$0.isTV }
-        case .series: return results.filter { $0.isTV }
-        }
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-
-    private let moodCards: [(name: String, icon: String, colors: [Color], pick: String?, genreName: String?)] = [
-        ("Indonesian", "sparkles", [Color(red: 0.72, green: 0.11, blue: 0.16), Color(red: 0.30, green: 0.05, blue: 0.09)], "indonesian", nil),
-        ("Anime", "star.fill", [Color(red: 0.82, green: 0.24, blue: 0.56), Color(red: 0.34, green: 0.09, blue: 0.28)], "anime", nil),
-        ("Action", "flame.fill", [Color(red: 0.85, green: 0.30, blue: 0.10), Color(red: 0.34, green: 0.08, blue: 0.05)], nil, "Action"),
-        ("Sci-Fi", "wand.and.stars", [Color(red: 0.22, green: 0.42, blue: 0.88), Color(red: 0.11, green: 0.12, blue: 0.38)], nil, "Science Fiction"),
-        ("Horror", "moon.stars.fill", [Color(red: 0.32, green: 0.10, blue: 0.44), Color(red: 0.10, green: 0.05, blue: 0.16)], nil, "Horror"),
-        ("Comedy", "face.smiling.fill", [Color(red: 0.16, green: 0.58, blue: 0.46), Color(red: 0.06, green: 0.22, blue: 0.20)], nil, "Comedy"),
-        ("Drama", "theatermasks.fill", [Color(red: 0.62, green: 0.38, blue: 0.14), Color(red: 0.24, green: 0.14, blue: 0.07)], nil, "Drama"),
-        ("Thriller", "bolt.fill", [Color(red: 0.26, green: 0.34, blue: 0.44), Color(red: 0.09, green: 0.12, blue: 0.18)], nil, "Thriller")
-    ]
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Top Liquid Glass Search Header (respects macOS traffic lights cleanly)
-            ZStack {
-                WatchLyWindowDragSurface()
-
-                WatchLyGlassGroup(spacing: 12) {
-                    HStack(spacing: 12) {
-                        Button { closeSmoothly() } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 42, height: 42)
-                                .watchLyLiquidGlass(.controlClear, in: Circle())
-                        }
-                        .buttonStyle(CinemaCardButtonStyle())
-                        .watchLyHoverLift(scale: 1.04)
-                        .accessibilityLabel("Back")
-
-                        HStack(spacing: 10) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 15.5, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.70))
-
-                            TextField(
-                                "Search movies, series, anime, Indonesian...",
-                                text: $query
-                            )
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 15.5, weight: .medium))
-                            .foregroundStyle(.white)
-                            .focused($isSearchFocused)
-
-                            if !query.isEmpty {
-                                Button {
-                                    withAnimation(.easeOut(duration: 0.15)) {
-                                        query = ""
-                                        results = []
-                                        error = nil
-                                    }
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.system(size: 16))
-                                        .foregroundStyle(.white.opacity(0.55))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.horizontal, 18)
-                        .frame(height: 44)
-                        .watchLyLiquidGlass(.frostedRegular, in: Capsule())
-
-                        Button("Cancel") { closeSmoothly() }
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.84))
-                            .buttonStyle(.plain)
-                            .padding(.leading, 4)
-                            .keyboardShortcut(.escape, modifiers: [])
+        ScrollView(showsIndicators: false) {
+            Group {
+                switch phase {
+                case .idle:
+                    browse
+                case .searching:
+                    searching
+                case .loaded(let query, let items):
+                    results(for: query, items: items)
+                case .failed(let message):
+                    notice(title: "Search did not load", message: message, actionTitle: "Try Again") {
+                        attempt += 1
                     }
                 }
-                .padding(.leading, isFullScreen ? hPad : 96)
-                .padding(.trailing, hPad)
             }
-            .frame(height: 52)
-
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 30) {
-                    if query.trimmingCharacters(in: .whitespacesAndNewlines).count < 2 {
-                        discoverBeforeTyping
-                    } else if searching {
-                        HStack(spacing: 12) {
-                            ProgressView().tint(.white)
-                            Text("Searching WatchLy catalog...")
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(WatchLyTheme.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 80)
-                    } else if let error {
-                        VStack(spacing: 12) {
-                            Image(systemName: "wifi.exclamationmark")
-                                .font(.system(size: 32))
-                                .foregroundStyle(WatchLyTheme.netflixRed)
-                            Text(error)
-                                .font(.system(size: 15))
-                                .foregroundStyle(WatchLyTheme.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 80)
-                    } else if filteredResults.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "film.stack")
-                                .font(.system(size: 36))
-                                .foregroundStyle(.white.opacity(0.32))
-                            Text("No titles found for “\(query)”")
-                                .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(.white)
-                            Text("Try searching with another title, keyword, or filter.")
-                                .font(.system(size: 13.5))
-                                .foregroundStyle(WatchLyTheme.textMuted)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 80)
-                        .padding(.horizontal, 24)
-                    } else {
-                        searchResultsContent
-                    }
-                }
-                .padding(.top, 6)
-                .padding(.bottom, 60)
-                .opacity(contentVisible ? 1 : 0)
-                .offset(y: contentVisible ? 0 : 10)
-            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.top, WatchLyTheme.navHeight + 20)
+            .padding(.bottom, 64)
+            .scrollThresholdMarker()
         }
-        .background(WatchLyTheme.canvas.ignoresSafeArea())
-        .onAppear {
-            withAnimation(.snappy(duration: 0.24, extraBounce: 0.04)) {
-                contentVisible = true
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                isSearchFocused = true
-            }
-        }
-        .onChange(of: query) { _, value in
-            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard trimmed.count >= 2 else {
-                results = []
-                error = nil
-                return
-            }
-            Task {
-                try? await Task.sleep(for: .milliseconds(300))
-                if value == query {
-                    await performSearch(trimmed)
-                }
-            }
+        .modifier(ScrollThresholdObserver(isScrolled: $isScrolled))
+        .background(WatchLyTheme.canvas)
+        .task(id: Request(query: trimmedQuery, attempt: attempt)) {
+            await search()
         }
     }
 
-    private func closeSmoothly() {
-        isSearchFocused = false
-        onDismiss()
-    }
+    // MARK: - Before Typing
 
-    // MARK: - Before Typing: Quick Genres + Top Searches
+    private var browse: some View {
+        VStack(alignment: .leading, spacing: 34) {
+            WrappingRow(spacing: 10) {
+                Text("Browse by genre:")
+                    .watchLyFont(size: 15, relativeTo: .body)
+                    .foregroundStyle(WatchLyTheme.textMuted)
+                    .frame(height: 42)
+                    .padding(.trailing, 4)
+                    .accessibilityAddTraits(.isHeader)
 
-    private var discoverBeforeTyping: some View {
-        let categoryColumns: [GridItem] = [
-            GridItem(.adaptive(minimum: 190, maximum: 280), spacing: 14)
-        ]
-
-        let topSearchColumns: [GridItem] = [
-            GridItem(.adaptive(minimum: 340, maximum: 560), spacing: 14)
-        ]
-
-        return VStack(alignment: .leading, spacing: 32) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Browse Categories")
-                    .font(.system(size: 20, weight: .bold, design: .default))
-                    .tracking(-0.3)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, hPad)
-
-                LazyVGrid(columns: categoryColumns, spacing: 14) {
-                    ForEach(moodCards, id: \.name) { card in
-                        Button {
-                            isSearchFocused = false
-                            if card.pick == "indonesian" {
-                                onPickCategory(.indonesian)
-                            } else if card.pick == "anime" {
-                                onPickCategory(.anime)
-                            } else if let targetName = card.genreName,
-                                      let matched = movieGenres.first(where: { $0.name.localizedCaseInsensitiveContains(targetName) }) {
-                                onPickCategory(.genre(matched))
-                            } else {
-                                query = card.name
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: card.icon)
-                                    .font(.system(size: 18, weight: .bold))
-                                    .foregroundStyle(.white.opacity(0.92))
-                                Text(card.name)
-                                    .font(.system(size: 15.5, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                                Spacer(minLength: 4)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(.white.opacity(0.65))
-                            }
-                            .padding(.horizontal, 18)
-                            .frame(height: 62)
-                            .background(
-                                LinearGradient(colors: card.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .stroke(.white.opacity(0.14), lineWidth: 1)
-                            )
-                        }
-                        .buttonStyle(CinemaCardButtonStyle())
-                        .watchLyHoverLift(scale: 1.025)
-                    }
+                categoryChip(.indonesian)
+                categoryChip(.anime)
+                ForEach(movieGenres) { genre in
+                    categoryChip(.genre(genre))
                 }
-                .padding(.horizontal, hPad)
             }
+            .padding(.horizontal, context.metrics.sidePadding)
 
             if !trending.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Top Searches")
-                        .font(.system(size: 20, weight: .bold, design: .default))
-                        .tracking(-0.3)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, hPad)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Trending This Week")
+                        .watchLyFont(size: 21, weight: .semibold, relativeTo: .title3)
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, context.metrics.sidePadding)
 
-                    LazyVGrid(columns: topSearchColumns, spacing: 12) {
-                        ForEach(trending.prefix(12)) { item in
-                            HStack(spacing: 14) {
-                                Button {
-                                    isSearchFocused = false
-                                    onSelectItem(item)
-                                } label: {
-                                    HStack(spacing: 14) {
-                                        CachedImage(url: item.cardBackdropURL, contentMode: .fill) {
-                                            ShimmerView()
-                                        }
-                                        .frame(width: 128, height: 74)
-                                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    ArtworkGrid(items: Array(trending.prefix(context.metrics.gridColumns * 3)), context: context)
+                }
+            }
+        }
+    }
 
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(item.displayTitle)
-                                                .font(.system(size: 15, weight: .bold))
-                                                .foregroundStyle(.white)
-                                                .lineLimit(1)
-                                            HStack(spacing: 6) {
-                                                Text(item.isTV ? "Series" : "Movie")
-                                                    .font(.system(size: 11.5, weight: .semibold))
-                                                    .foregroundStyle(WatchLyTheme.textMuted)
-                                                if !item.year.isEmpty {
-                                                    Text("• \(item.year)")
-                                                        .font(.system(size: 11.5))
-                                                        .foregroundStyle(WatchLyTheme.textMuted)
-                                                }
-                                                if let match = item.matchScore {
-                                                    Text("\(match)% Match")
-                                                        .font(.system(size: 11.5, weight: .bold))
-                                                        .foregroundStyle(WatchLyTheme.matchGreen)
-                                                }
-                                            }
-                                        }
-                                        Spacer(minLength: 4)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
+    private func categoryChip(_ pick: WatchLyCategoryPick) -> some View {
+        Button {
+            onPickCategory(pick)
+        } label: {
+            Text(pick.title)
+                .watchLyFont(size: 15, weight: .medium, relativeTo: .body)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, 18)
+                .frame(height: 42)
+                .overlay(Capsule().strokeBorder(WatchLyTheme.borderInteractive, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: 21))
+    }
 
-                                Button {
-                                    isSearchFocused = false
-                                    onPlayItem(item)
-                                } label: {
-                                    Image(systemName: "play.circle.fill")
-                                        .font(.system(size: 34))
-                                        .foregroundStyle(.white.opacity(0.9))
-                                }
-                                .buttonStyle(CinemaCardButtonStyle())
-                                .watchLyHoverLift(scale: 1.08)
+    // MARK: - Results
+
+    private var searching: some View {
+        VStack(spacing: 14) {
+            ProgressView()
+            Text("Searching for “\(trimmedQuery)”")
+                .watchLyFont(size: 14, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 130)
+    }
+
+    @ViewBuilder
+    private func results(for loadedQuery: String, items: [MediaItem]) -> some View {
+        let displayed = filter.apply(to: items)
+
+        if items.isEmpty {
+            notice(
+                title: "No titles match “\(loadedQuery)”",
+                message: "Check the spelling, or try the original title.",
+                actionTitle: "Clear search"
+            ) {
+                query = ""
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 15) {
+                    Text("Results for “\(loadedQuery)”")
+                        .watchLyFont(size: 21, weight: .semibold, relativeTo: .title2)
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+
+                    HStack(spacing: 6) {
+                        ForEach(MediaKindFilter.allCases) { option in
+                            WatchLyFilterCapsule(title: option.rawValue, isSelected: filter == option) {
+                                filter = option
                             }
-                            .padding(8)
-                            .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(.white.opacity(0.07), lineWidth: 1)
-                            )
                         }
                     }
-                    .padding(.horizontal, hPad)
+
+                    if loadedQuery != trimmedQuery {
+                        ProgressView().controlSize(.small)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, context.metrics.sidePadding)
+
+                if displayed.isEmpty {
+                    notice(
+                        title: "No \(filter.rawValue.lowercased()) match “\(loadedQuery)”",
+                        message: "Every match is \(filter == .movies ? "a series" : "a movie").",
+                        actionTitle: "Show all matches"
+                    ) {
+                        filter = .all
+                    }
+                } else {
+                    ArtworkGrid(items: displayed, context: context)
                 }
             }
         }
     }
 
-    // MARK: - Search Results Content
-
-    private var searchResultsContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Results for “\(query)”")
-                    .font(.system(size: 20, weight: .bold, design: .default))
-                    .tracking(-0.3)
-                    .foregroundStyle(.white)
-
-                HStack(spacing: 8) {
-                    ForEach(SearchMediaFilter.allCases) { option in
-                        Button {
-                            withAnimation(.easeOut(duration: 0.18)) { filter = option }
-                        } label: {
-                            Text(option.rawValue)
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(filter == option ? .black : .white.opacity(0.8))
-                                .padding(.horizontal, 16)
-                                .frame(height: 32)
-                                .background(
-                                    filter == option ? Color.white : WatchLyTheme.surfaceElevated,
-                                    in: Capsule()
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .padding(.horizontal, hPad)
-
-            CatalogPosterGrid(
-                items: filteredResults,
-                onPlay: { item in
-                    isSearchFocused = false
-                    onPlayItem(item)
-                }
-            ) { item in
-                isSearchFocused = false
-                onSelectItem(item)
-            }
+    private func notice(
+        title: String,
+        message: String,
+        actionTitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 10) {
+            Text(title)
+                .watchLyFont(size: 24, weight: .semibold, relativeTo: .title2)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .watchLyFont(size: 15, relativeTo: .body)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 440)
+            WatchLyActionButton(title: actionTitle, height: 40, action: action)
+                .padding(.top, 12)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 110)
     }
 
-    private func performSearch(_ text: String) async {
-        searching = true
-        error = nil
-        defer { searching = false }
+    // MARK: - Loading
+
+    private func search() async {
+        let text = trimmedQuery
+        guard text.count >= 2 else {
+            phase = .idle
+            return
+        }
+
+        // Earlier results stay up while the next ones load, so the grid does not blink on every keystroke
+        if case .loaded = phase {} else { phase = .searching }
+
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+
         do {
-            results = try await tmdb.search(text)
+            let items = try await context.tmdb.search(text)
+            guard !Task.isCancelled else { return }
+            phase = .loaded(query: text, items: items)
+            AccessibilityNotification.Announcement("\(items.count) results for \(text)").post()
         } catch {
-            results = []
-            self.error = error.localizedDescription
+            guard !Task.isCancelled else { return }
+            phase = .failed(error.localizedDescription)
         }
+    }
+}
+
+/// Lays chips out left to right and wraps to the next line when a row is full.
+private struct WrappingRow: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let arrangement = arrange(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: proposal.width ?? arrangement.width, height: arrangement.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let positions = arrange(subviews, width: bounds.width).positions
+        for (subview, position) in zip(subviews, positions) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + position.x, y: bounds.minY + position.y),
+                proposal: .unspecified
+            )
+        }
+    }
+
+    private func arrange(
+        _ subviews: Subviews,
+        width: CGFloat
+    ) -> (positions: [CGPoint], width: CGFloat, height: CGFloat) {
+        var positions: [CGPoint] = []
+        var cursor = CGPoint.zero
+        var rowHeight: CGFloat = 0
+        var widest: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if cursor.x > 0, cursor.x + size.width > width {
+                cursor = CGPoint(x: 0, y: cursor.y + rowHeight + spacing)
+                rowHeight = 0
+            }
+            positions.append(cursor)
+            widest = max(widest, cursor.x + size.width)
+            cursor.x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (positions, widest, cursor.y + rowHeight)
     }
 }

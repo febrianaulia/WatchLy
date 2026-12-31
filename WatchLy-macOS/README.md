@@ -1,69 +1,32 @@
-# WatchLy — Mac Edition
+# WatchLy for Mac
 
-A **true native macOS SwiftUI + AppKit** cinema streaming application (`platform: macOS`, Bundle ID `app.watchly.macos`, Apple Silicon `arm64`, version `1.10`) crafted for Mac desktops — featuring **Apple Liquid Glass** navigation (macOS 26+), a symmetrical `52pt` smoky title bar, animated snow-sparkle & shimmering `WATCHLY` branding, frosted `4K` hover cards, pixel-exact carousel arrows, native Menu Bar shortcuts, and a full-window `WKWebView` video player.
+A native SwiftUI and AppKit app for macOS 14 or later on Apple silicon.
 
-> See the [root README](../README.md) for the full tri-platform overview (macOS, iPadOS & iOS) and architecture diagram.
-
-## Screenshots
+See the [main README](../README.md) for features, installation, sync, and troubleshooting.
 
 <table>
   <tr>
-    <td width="50%" align="center">
-      <img src="../docs/screenshots/macos/01-movies-hero.jpg" alt="WatchLy macOS Movies Hub" width="100%" /><br />
-      <sub><b>Movies Hub &amp; Symmetrical 52pt Liquid Glass Header</b></sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="../docs/screenshots/macos/02-home-hero.jpg" alt="WatchLy macOS Home Hero" width="100%" /><br />
-      <sub><b>Home Hero Billboard &amp; Trending Now</b></sub>
-    </td>
+    <td width="50%"><img src="../docs/screenshots/macos/01-home.jpg" alt="WatchLy on Mac: Home" width="100%" /><br /><sub><b>Home</b></sub></td>
+    <td width="50%"><img src="../docs/screenshots/macos/02-top-10.jpg" alt="WatchLy on Mac: Top 10" width="100%" /><br /><sub><b>Top 10</b></sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center">
-      <img src="../docs/screenshots/macos/03-home-catalog.jpg" alt="WatchLy macOS Catalog & Top 10" width="100%" /><br />
-      <sub><b>Desktop Carousels, Top 10 &amp; Indonesian Cinema</b></sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="../docs/screenshots/macos/04-series-hub.jpg" alt="WatchLy macOS TV Series Hub" width="100%" /><br />
-      <sub><b>TV Series Hub &amp; Top 10 TV Series Today</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">
-      <img src="../docs/screenshots/macos/05-settings-sheet.jpg" alt="WatchLy macOS Settings Sheet" width="76%" /><br />
-      <sub><b>Native Settings Sheet (<code>⌘,</code>) &amp; Keyboard Shortcuts</b></sub>
-    </td>
+    <td width="50%"><img src="../docs/screenshots/macos/04-new-and-popular.jpg" alt="WatchLy on Mac: New & Popular" width="100%" /><br /><sub><b>New &amp; Popular</b></sub></td>
+    <td width="50%"><img src="../docs/screenshots/macos/05-title.jpg" alt="WatchLy on Mac: Title window" width="100%" /><br /><sub><b>Title window</b></sub></td>
   </tr>
 </table>
 
-## Highlights
+## Specific to Mac
 
-- **Symmetrical 52pt Smoky Title Bar**: Aligns macOS traffic lights, the snow-sparkle & shimmering **`WATCHLY`** wordmark, centered **Apple Liquid Glass** navigation capsule, and right-side `Search ⌘F` + `Settings` controls on one continuous centerline, with natural title-bar window dragging.
-- **Frosted Hover Poster Cards & Cinema Gold `4K` Badges**: Hovering any poster smoothly elevates it, revealing a gold **`4K`** pill (`#FFCC33`), centered frosted Play circle for instant playback, and inset frosted dark glass title card.
-- **Pixel-Exact Desktop Carousel Arrows**: Every horizontal rail (Trending Now, Top 10, Indonesian, Poster rows, Continue Watching, and Genre rails) includes left/right (`‹` / `›`) buttons driven by macOS `ScrollPosition(x:)` + `onScrollGeometryChange`.
-- **Native Menu Bar & Keyboard Shortcuts**:
-  - `⌘F` — Open Search overlay
-  - `⌘1` – `⌘4` — Switch between **Home**, **Series**, **Movies**, and **My List**
-  - `⌘,` — Open WatchLy Settings
-  - `⌘R` — Refresh TMDB catalog
-  - `Esc` — Exit Full Screen or close Search, Title Detail, Settings, or Video Player
-- **Custom About Window**: Studio-styled **About WatchLy** window (`WatchLy for macOS version 1.10`) accessible via **WatchLy → About WatchLy**.
-- **Full-Window Native `WKWebView` Player**: Detaches `NSToolbar` on Full Screen for zero grey top bars, bridges HTML5 fullscreen APIs directly to **Native macOS Window Full Screen** so Subtitle/CC/Audio/Quality menus never exit fullscreen, blocks hidden ad popups via `WKUIDelegate`, supports `.srt`/`.vtt` file picking, and includes a 3-mirror server switcher + manual reload.
+- Hovering a card opens a preview with Play, My List, and Like.
+- Row arrows appear on hover and move one page at a time.
+- `⌘1` to `⌘5` switch tabs, `⌘F` searches, `⌘R` reloads, `⌘,` opens Settings.
+- The player uses the native full screen of the window. Escape leaves full screen first, then the player.
+- The player can load your own `.srt` and `.vtt` subtitle files.
 
-## Build & Run in Xcode
+## Build
 
-1. Open `WatchLymacOS.xcodeproj` in **Xcode**.
-2. Select **My Mac** in Xcode's destination bar.
-3. Under **Signing & Capabilities**, select your Apple Developer Team.
-4. Press **Run (`⌘R`)**, then paste your free [TMDB API Read Access Token (v4)](https://www.themoviedb.org/settings/api) on the onboarding screen.
+1. Open `WatchLymacOS.xcodeproj` in Xcode 26 or later.
+2. Choose your team under **Signing & Capabilities**.
+3. Pick **My Mac** and press **⌘R**.
 
-Or download **`WatchLy-macOS.dmg`** directly from [**GitHub Releases**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.1.0) and drag `WatchLy.app` into `Applications`.
-
-To regenerate `WatchLymacOS.xcodeproj` after editing `project.yml`:
-
-```bash
-xcodegen generate
-```
-
----
-
-© 2026 Febrian Aulia
+After changing `project.yml`, run `xcodegen generate` in this folder.

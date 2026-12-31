@@ -1,382 +1,618 @@
 import SwiftUI
 import UIKit
+import CoreText
 
-// MARK: - WatchLy × Netflix Design Tokens
+// MARK: - Design Tokens
+
+enum WatchLyRadius {
+    static let tag: CGFloat = 3
+    static let control: CGFloat = 4
+    static let chip: CGFloat = 6
+    static let card: CGFloat = 8
+    static let hero: CGFloat = 16
+}
+
+/// Gutters and card sizes shared by the bars, the hero, and every rail, so their left edges line up.
+struct WatchLyGridMetrics: Equatable {
+    let width: CGFloat
+
+    var isCompact: Bool { width < 680 }
+
+    var sidePadding: CGFloat {
+        switch width {
+        case ..<680: return 16
+        case ..<1000: return 28
+        case ..<1280: return 40
+        default: return 44
+        }
+    }
+
+    var gap: CGFloat { 8 }
+    var contentWidth: CGFloat { max(0, width - sidePadding * 2) }
+    var headingSize: CGFloat { isCompact ? 19 : 21 }
+
+    // The fraction leaves the next card cut off at the edge, which is the cue to swipe
+    private var visibleCards: CGFloat {
+        switch width {
+        case ..<480: return 1.75
+        case ..<680: return 2.4
+        case ..<1000: return 3.3
+        case ..<1280: return 4.4
+        default: return 5.4
+        }
+    }
+
+    var gridColumns: Int {
+        switch width {
+        case ..<680: return 2
+        case ..<1000: return 3
+        case ..<1280: return 4
+        default: return 5
+        }
+    }
+
+    var cardWidth: CGFloat {
+        max(0, ((width - sidePadding - gap * visibleCards.rounded(.down)) / visibleCards).rounded(.down))
+    }
+
+    var cardHeight: CGFloat { (cardWidth * 9 / 16).rounded() }
+
+    var gridCardWidth: CGFloat {
+        max(0, ((contentWidth - gap * CGFloat(gridColumns - 1)) / CGFloat(gridColumns)).rounded(.down))
+    }
+}
+
+private extension Color {
+    init(hex: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
+}
 
 enum WatchLyTheme {
-    /// Deep OLED-friendly Netflix cinema canvas
-    static let canvas = Color(red: 0.043, green: 0.043, blue: 0.055) // #0B0B0E
-    /// Elevated sheet & card container surface
-    static let surface = Color(red: 0.086, green: 0.086, blue: 0.102) // #16161A
-    /// Higher elevation chips, buttons, modals
-    static let surfaceElevated = Color(red: 0.135, green: 0.137, blue: 0.165) // #22232A
-    /// Subtle hairline border
-    static let border = Color.white.opacity(0.11)
-    /// Iconic Netflix crimson accent
-    static let netflixRed = Color(red: 0.898, green: 0.035, blue: 0.078) // #E50914
-    /// Netflix match-score green
-    static let matchGreen = Color(red: 0.275, green: 0.827, blue: 0.412) // #46D369
-    /// WatchLy logo iridescent gradient (cyan-violet → magenta → warm coral-gold)
-    static let brandGradient = LinearGradient(
-        colors: [
-            Color(red: 0.36, green: 0.72, blue: 1.0),
-            Color(red: 0.76, green: 0.32, blue: 0.96),
-            Color(red: 1.0, green: 0.48, blue: 0.34)
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-    /// Text hierarchy
-    static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.72)
-    static let textMuted = Color.white.opacity(0.46)
+    static let canvas = Color(hex: 0x141414)
+    static let surface = Color(hex: 0x181818)
+    static let surfaceCard = Color(hex: 0x2F2F2F)
+    static let surfaceElevated = Color(hex: 0x2A2A2A)
+    static let surfaceSelected = Color(hex: 0x333333)
+    static let secondaryAction = Color(hex: 0x4A4A4A)
 
-    /// Device idiom helper for adaptive iPhone vs iPad typography & spacing
+    static let accent = Color(hex: 0xE50914)
+    static let accentText = Color(hex: 0xFF6B6B)
+    static let statusSuccess = Color(hex: 0x46D369)
+
+    /// The logo's ribbon colors, lightened until each one is readable as text on the navigation.
+    static let brandRibbon = LinearGradient(
+        colors: [Color(hex: 0x7FDBFF), Color(hex: 0xA79BFF), Color(hex: 0xF58CE0), Color(hex: 0xFFB07A)],
+        startPoint: .leading,
+        endPoint: .trailing
+    )
+
+    static let textPrimary = Color.white
+    static let textSecondary = Color(hex: 0xD2D2D2)
+    static let textMuted = Color(hex: 0xA3A3A3)
+
+    static let borderInteractive = Color(hex: 0x808080)
+    static let borderSubtle = Color(hex: 0x404040)
+    static let focusRing = Color.white
+
+    static let minTapTarget: CGFloat = 44
+
     static var isPhone: Bool {
         UIDevice.current.userInterfaceIdiom == .phone
     }
 
-    static var editionLabel: String {
-        isPhone ? "iPhone Edition" : "iPad Edition"
+    static var deviceName: String { isPhone ? "iPhone" : "iPad" }
+    static var editionLabel: String { "\(deviceName) Edition" }
+}
+
+// MARK: - Dynamic Type Scaling Modifier
+
+struct WatchLyScaledFontModifier: ViewModifier {
+    @ScaledMetric private var scaledSize: CGFloat
+    let weight: Font.Weight
+    let design: Font.Design
+
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design, relativeTo textStyle: Font.TextStyle) {
+        _scaledSize = ScaledMetric(wrappedValue: size, relativeTo: textStyle)
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: scaledSize, weight: weight, design: design))
     }
 }
 
-// MARK: - Brand Lockup (Logo + Snow-Sparkle Aura + Shimmering WatchLy Wordmark)
+extension View {
+    func watchLyFont(
+        size: CGFloat,
+        weight: Font.Weight = .regular,
+        design: Font.Design = .default,
+        relativeTo textStyle: Font.TextStyle = .body
+    ) -> some View {
+        modifier(WatchLyScaledFontModifier(size: size, weight: weight, design: design, relativeTo: textStyle))
+    }
+}
+
+// MARK: - Brand Lockup
 
 struct WatchLyBrandLockup: View {
-    var iconSize: CGFloat = 34
+    var iconSize: CGFloat = 32
     var fontSize: CGFloat = 18
     var showIcon: Bool = true
     var showWordmark: Bool = true
-    var showGlow: Bool = false
-    var showSnowSparkles: Bool = true
-    var showTextShimmer: Bool = true
 
-    @State private var shimmerPhase: CGFloat = -1.2
+    @ScaledMetric private var scaledWordmarkSize: CGFloat
+
+    init(
+        iconSize: CGFloat = 32,
+        fontSize: CGFloat = 18,
+        showIcon: Bool = true,
+        showWordmark: Bool = true
+    ) {
+        self.iconSize = iconSize
+        self.fontSize = fontSize
+        self.showIcon = showIcon
+        self.showWordmark = showWordmark
+        _scaledWordmarkSize = ScaledMetric(wrappedValue: fontSize, relativeTo: .headline)
+    }
 
     var body: some View {
-        HStack(spacing: showIcon && showWordmark ? max(10, iconSize * 0.34) : 0) {
+        HStack(spacing: showIcon && showWordmark ? max(8, iconSize * 0.30) : 0) {
             if showIcon && iconSize > 0 {
-                ZStack {
-                    if showGlow || showSnowSparkles {
-                        Circle()
-                            .fill(WatchLyTheme.brandGradient)
-                            .frame(width: iconSize * 1.25, height: iconSize * 1.25)
-                            .blur(radius: showGlow ? 18 : 11)
-                            .opacity(showGlow ? 0.48 : 0.32)
-                    }
-
-                    Image("WatchLyLogo")
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: iconSize, height: iconSize)
-                        .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.23, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: iconSize * 0.23, style: .continuous)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [.white.opacity(0.32), .white.opacity(0.10)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 0.9
-                                )
-                        )
-                        .shadow(color: .black.opacity(0.50), radius: 6, y: 3)
-
-                    if showSnowSparkles {
-                        WatchLyLogoSnowSparkles(iconSize: iconSize)
-                            .frame(width: iconSize * 1.72, height: iconSize * 1.62)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .frame(width: iconSize, height: iconSize)
+                Image("WatchLyLogo")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: iconSize, height: iconSize)
+                    .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.22, style: .continuous))
+                    .accessibilityHidden(true)
             }
 
             if showWordmark {
-                shimmeringWordmark
+                wordmark
+                    .background { wordmark.blur(radius: fontSize * 0.42).opacity(0.7) }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("WatchLy")
     }
 
-    private var baseWordmark: some View {
+    private var wordmark: some View {
         Text("WATCHLY")
-            .font(.system(size: fontSize, weight: .heavy, design: .rounded))
-            .tracking(fontSize * 0.14)
-            .foregroundStyle(
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.45, green: 0.80, blue: 1.0),
-                        Color(red: 0.78, green: 0.44, blue: 0.98),
-                        Color(red: 1.0, green: 0.48, blue: 0.56),
-                        Color(red: 1.0, green: 0.68, blue: 0.40)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-    }
-
-    @ViewBuilder
-    private var shimmeringWordmark: some View {
-        if showTextShimmer {
-            baseWordmark
-                .overlay {
-                    GeometryReader { geo in
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0.0),
-                                .init(color: .white.opacity(0.25), location: 0.36),
-                                .init(color: .white.opacity(0.95), location: 0.50),
-                                .init(color: .white.opacity(0.25), location: 0.64),
-                                .init(color: .clear, location: 1.0)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                        .frame(width: geo.size.width * 0.42)
-                        .offset(x: shimmerPhase * geo.size.width)
-                    }
-                    .mask(baseWordmark)
-                    .allowsHitTesting(false)
-                }
-                .shadow(color: Color(red: 0.76, green: 0.36, blue: 0.96).opacity(0.32), radius: 8, y: 1)
-                .shadow(color: .black.opacity(0.55), radius: 5, y: 2)
-                .onAppear {
-                    shimmerPhase = -0.65
-                    withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: false).delay(0.4)) {
-                        shimmerPhase = 1.45
-                    }
-                }
-        } else {
-            baseWordmark
-                .shadow(color: .black.opacity(0.55), radius: 6, y: 2)
-        }
+            .font(.system(size: min(scaledWordmarkSize, fontSize * 1.45), weight: .heavy, design: .rounded))
+            .tracking(0.6)
+            .foregroundStyle(WatchLyTheme.brandRibbon)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
-private struct WatchLyLogoSnowSparkles: View {
-    let iconSize: CGFloat
+// MARK: - Catalog Labels
 
-    private struct Particle {
-        let baseX: Double
-        let baseY: Double
-        let size: Double
-        let speed: Double
-        let phase: Double
-        let kind: Int
+/// Labels a card may carry, limited to facts TMDB reports for the loaded catalog.
+struct WatchLyCatalogFlags: Equatable {
+    var topTen: Set<String> = []
+    var airingThisWeek: Set<String> = []
+
+    // TMDB dates carry no time zone, so both parsing and display stay in GMT
+    private static let premiereStyle: Date.FormatStyle = {
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        style.locale = Locale(identifier: "en_US")
+        style.timeZone = .gmt
+        return style
+    }()
+
+    func isTopTen(_ item: MediaItem) -> Bool {
+        topTen.contains(item.key)
     }
 
-    private let particles: [Particle] = [
-        Particle(baseX: -0.34, baseY: -0.36, size: 1.00, speed: 0.85, phase: 0.0, kind: 1),
-        Particle(baseX: -0.22, baseY: -0.40, size: 0.68, speed: 1.15, phase: 1.4, kind: 0),
-        Particle(baseX:  0.26, baseY: -0.24, size: 1.25, speed: 0.75, phase: 2.1, kind: 2),
-        Particle(baseX:  0.34, baseY: -0.14, size: 0.72, speed: 1.05, phase: 3.3, kind: 0),
-        Particle(baseX:  0.22, baseY:  0.28, size: 0.95, speed: 0.90, phase: 0.9, kind: 0),
-        Particle(baseX:  0.38, baseY:  0.32, size: 0.88, speed: 0.70, phase: 4.2, kind: 1),
-        Particle(baseX: -0.18, baseY:  0.40, size: 0.92, speed: 0.80, phase: 2.7, kind: 1),
-        Particle(baseX:  0.08, baseY: -0.34, size: 0.78, speed: 1.20, phase: 5.0, kind: 2),
-        Particle(baseX: -0.38, baseY:  0.14, size: 0.65, speed: 0.95, phase: 1.9, kind: 0)
-    ]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            Canvas { ctx, size in
-                let w = size.width
-                let h = size.height
-                let unit = max(2.2, iconSize * 0.085)
-
-                for p in particles {
-                    let driftX = sin(t * p.speed + p.phase) * (w * 0.045)
-                    let driftY = cos(t * p.speed * 0.85 + p.phase) * (h * 0.055)
-                    let x = w * (0.5 + p.baseX) + driftX
-                    let y = h * (0.5 + p.baseY) + driftY
-                    let twinkle = 0.42 + 0.58 * (0.5 + 0.5 * sin(t * (p.speed * 2.1) + p.phase * 1.7))
-                    let r = unit * p.size * (0.85 + 0.25 * twinkle)
-
-                    switch p.kind {
-                    case 0:
-                        let rect = CGRect(x: x - r * 0.55, y: y - r * 0.55, width: r * 1.1, height: r * 1.1)
-                        ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(twinkle * 0.92)))
-
-                    case 1:
-                        var path = Path()
-                        path.move(to: CGPoint(x: x, y: y - r * 0.85))
-                        path.addLine(to: CGPoint(x: x + r * 0.75, y: y))
-                        path.addLine(to: CGPoint(x: x, y: y + r * 0.85))
-                        path.addLine(to: CGPoint(x: x - r * 0.75, y: y))
-                        path.closeSubpath()
-                        ctx.fill(path, with: .color(.white.opacity(twinkle * 0.95)))
-
-                    default:
-                        let outer = r * 1.35
-                        let inner = r * 0.30
-                        var star = Path()
-                        star.move(to: CGPoint(x: x, y: y - outer))
-                        star.addLine(to: CGPoint(x: x + inner, y: y - inner))
-                        star.addLine(to: CGPoint(x: x + outer, y: y))
-                        star.addLine(to: CGPoint(x: x + inner, y: y + inner))
-                        star.addLine(to: CGPoint(x: x, y: y + outer))
-                        star.addLine(to: CGPoint(x: x - inner, y: y + inner))
-                        star.addLine(to: CGPoint(x: x - outer, y: y))
-                        star.addLine(to: CGPoint(x: x - inner, y: y - inner))
-                        star.closeSubpath()
-                        ctx.fill(star, with: .color(.white.opacity(twinkle)))
-                    }
-                }
+    func ribbon(for item: MediaItem, now: Date = .now) -> String? {
+        if let premiere = item.premiereDate {
+            if premiere > now {
+                return "Coming \(premiere.formatted(Self.premiereStyle))"
+            }
+            if now.timeIntervalSince(premiere) < 45 * 86_400 {
+                return item.isTV ? "New Series" : "New Movie"
             }
         }
+        return airingThisWeek.contains(item.key) ? "Airing This Week" : nil
     }
 }
 
-/// Compact mini badge matching Netflix's "N SERIES" / "N FILM" treatment
-struct WatchLyOriginalTag: View {
-    let label: String
+struct TopTenBadge: View {
+    var scale: CGFloat = 1
 
     var body: some View {
-        HStack(spacing: 7) {
-            Image("WatchLyLogo")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 20, height: 20)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            Text(label)
-                .font(.system(size: 11, weight: .heavy))
-                .tracking(3.2)
-                .foregroundStyle(.white.opacity(0.88))
-        }
-    }
-}
-
-// MARK: - Iconic Netflix Top 10 Red Box Badge
-
-struct NetflixTop10Badge: View {
-    var compact: Bool = false
-
-    var body: some View {
-        VStack(spacing: -2) {
+        VStack(spacing: -1.5 * scale) {
             Text("TOP")
-                .font(.system(size: compact ? 7 : 8.5, weight: .black))
-                .tracking(0.5)
+                .font(.system(size: 6.5 * scale, weight: .black))
             Text("10")
-                .font(.system(size: compact ? 11 : 13.5, weight: .heavy, design: .default))
+                .font(.system(size: 11 * scale, weight: .heavy))
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, compact ? 5 : 6.5)
-        .padding(.vertical, compact ? 3 : 4)
-        .background(WatchLyTheme.netflixRed, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .foregroundStyle(WatchLyTheme.textPrimary)
+        .frame(width: 20 * scale, height: 24 * scale)
+        .background(WatchLyTheme.accent, in: UnevenRoundedRectangle(bottomTrailingRadius: WatchLyRadius.control))
+        .accessibilityHidden(true)
     }
 }
 
-// MARK: - Iconic Giant Outlined Top 10 Ranking Number
-
-struct NetflixRankNumber: View {
-    let rank: Int
-    var compact: Bool = false
-
-    private var rankText: String { String(rank) }
-
-    private var fontSize: CGFloat {
-        if compact {
-            return rank == 10 ? 96 : 114
-        }
-        return rank == 10 ? 132 : 158
-    }
-
-    private var trackingAmount: CGFloat {
-        if compact {
-            return rank == 10 ? -9 : -3
-        }
-        return rank == 10 ? -13 : -4
-    }
-
-    private var strokeWidth: CGFloat {
-        compact ? 1.8 : 2.4
-    }
-
-    var body: some View {
-        ZStack {
-            // Crisp 8-direction outline stroke mimicking Netflix's hollow Top 10 typography
-            ForEach(0..<8, id: \.self) { idx in
-                let angle = Double(idx) * (.pi / 4.0)
-                let dx = CGFloat(cos(angle)) * strokeWidth
-                let dy = CGFloat(sin(angle)) * strokeWidth
-                Text(rankText)
-                    .font(.system(size: fontSize, weight: .heavy, design: .default))
-                    .tracking(trackingAmount)
-                    .foregroundStyle(Color(white: 0.56))
-                    .offset(x: dx, y: dy)
-            }
-            Text(rankText)
-                .font(.system(size: fontSize, weight: .heavy, design: .default))
-                .tracking(trackingAmount)
-                .foregroundStyle(WatchLyTheme.canvas)
-        }
-        .shadow(color: .black.opacity(0.7), radius: compact ? 6 : 10, x: 3, y: 3)
-        .allowsHitTesting(false)
-    }
-}
-
-// MARK: - Quality / Metadata Pill
-
-struct QualityBadge: View {
+struct CardRibbon: View {
     let text: String
 
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white.opacity(0.85))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2.5)
-            .overlay(
-                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                    .stroke(.white.opacity(0.36), lineWidth: 1)
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(WatchLyTheme.textPrimary)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .frame(height: 19)
+            .background(
+                WatchLyTheme.accent,
+                in: UnevenRoundedRectangle(topLeadingRadius: WatchLyRadius.tag, topTrailingRadius: WatchLyRadius.tag)
             )
+            .accessibilityHidden(true)
     }
 }
 
-// MARK: - Tactile Netflix Card Press Style
+struct AgeRatingBox: View {
+    let text: String
 
-struct CinemaCardButtonStyle: ButtonStyle {
-    var pressedScale: CGFloat = 0.96
+    var body: some View {
+        Text(text)
+            .watchLyFont(size: 12, weight: .regular, relativeTo: .caption)
+            .foregroundStyle(WatchLyTheme.textSecondary)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1.5)
+            .overlay(
+                Rectangle().stroke(WatchLyTheme.borderInteractive, lineWidth: 1)
+            )
+            .accessibilityLabel("Rated \(text)")
+    }
+}
+
+// MARK: - Top 10 Numeral
+
+/// Digit outlines as a path, so the numeral strokes cleanly at any size. Anchored to the trailing edge.
+struct RankNumeralShape: Shape {
+    let rank: Int
+
+    func path(in rect: CGRect) -> Path {
+        let outline = Self.outline(for: rank)
+        let bounds = outline.boundingRect
+        guard bounds.width > 0, bounds.height > 0 else { return Path() }
+
+        let scaleY = rect.height / bounds.height
+        let scaleX = min(scaleY, rect.width / bounds.width)
+        let transform = CGAffineTransform(translationX: rect.maxX - bounds.width * scaleX, y: rect.maxY)
+            .scaledBy(x: scaleX, y: -scaleY)
+            .translatedBy(x: -bounds.minX, y: -bounds.minY)
+        return outline.applying(transform)
+    }
+
+    /// The width a numeral really takes inside `size`; a 1 is much narrower than its slot.
+    static func drawnWidth(rank: Int, in size: CGSize) -> CGFloat {
+        let bounds = outline(for: rank).boundingRect
+        guard bounds.width > 0, bounds.height > 0 else { return size.width }
+        return min(size.width, bounds.width * size.height / bounds.height)
+    }
+
+    private static func outline(for rank: Int) -> Path {
+        let font = UIFont.systemFont(ofSize: 200, weight: .bold, width: rank > 9 ? .compressed : .standard)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: String(rank), attributes: [.font: font]))
+        var path = Path()
+        for case let run as CTRun in CTLineGetGlyphRuns(line) as NSArray {
+            let count = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: count)
+            var positions = [CGPoint](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &glyphs)
+            CTRunGetPositions(run, CFRange(location: 0, length: 0), &positions)
+            for index in 0..<count {
+                guard let glyph = CTFontCreatePathForGlyph(font, glyphs[index], nil) else { continue }
+                path.addPath(
+                    Path(glyph),
+                    transform: CGAffineTransform(translationX: positions[index].x, y: positions[index].y)
+                )
+            }
+        }
+        // SF draws digits from overlapping contours, and a stroke would show every overlap
+        return path.normalized(eoFill: false)
+    }
+}
+
+struct RankNumeral: View {
+    let rank: Int
+    var isFilled = false
+
+    var body: some View {
+        ZStack {
+            if isFilled {
+                RankNumeralShape(rank: rank).fill(.black)
+            }
+            RankNumeralShape(rank: rank)
+                .stroke(WatchLyTheme.borderInteractive, lineWidth: isFilled ? 3 : 2)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Smoke Backdrop
+
+/// The navigation's background once a page scrolls: an even, darkened blur that thins out below the bar.
+struct SmokeBackdrop: View {
+    /// How far the smoke reaches below the bar it sits behind.
+    static let drift: CGFloat = 34
+
+    /// Where the fade starts, measured up from the bar's bottom edge so it stays clear of the labels.
+    private static let lead: CGFloat = 12
+
+    // Smoothstep, because a straight two-stop fade leaves a visible line where it begins and ends
+    private static let fade = Gradient(stops: (0...10).map { step in
+        let t = Double(step) / 10
+        return .init(color: .black.opacity(1 - t * t * (3 - 2 * t)), location: t)
+    })
+
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .environment(\.colorScheme, .dark)
+            // Never under 66% black, so the labels stay readable over a light poster
+            LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.66)], startPoint: .top, endPoint: .bottom)
+        }
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(gradient: Self.fade, startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.drift + Self.lead)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Menu Arrow
+
+/// Drawn as a shape because an SF Symbol in a menu label becomes a second, unnamed VoiceOver element.
+struct MenuArrow: Shape {
+    static let size = CGSize(width: 9, height: 6)
+
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.closeSubpath()
+        }
+    }
+}
+
+// MARK: - Page Indicator
+
+/// The dash row that shows which featured title is on screen.
+struct PageDashes: View {
+    let count: Int
+    let current: Int
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<count, id: \.self) { index in
+                Rectangle()
+                    .fill(index == current ? WatchLyTheme.textPrimary : WatchLyTheme.borderInteractive)
+                    .frame(width: 12, height: 2)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Controls
+
+private struct InertKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True for a page behind an open window: disabled for focus, but not drawn as disabled.
+    var watchLyIsInert: Bool {
+        get { self[InertKey.self] }
+        set { self[InertKey.self] = newValue }
+    }
+}
+
+/// Shared press, pointer, focus, and disabled treatment; the radius sets the shape of the focus ring.
+struct WatchLyControlStyle: ButtonStyle {
+    var cornerRadius: CGFloat = WatchLyRadius.control
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? pressedScale : 1.0)
-            .animation(.spring(response: 0.24, dampingFraction: 0.78), value: configuration.isPressed)
+        ControlBody(configuration: configuration, cornerRadius: cornerRadius)
+    }
+
+    private struct ControlBody: View {
+        @Environment(\.isFocused) private var isFocused
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.watchLyIsInert) private var isInert
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        let configuration: Configuration
+        let cornerRadius: CGFloat
+
+        private var opacity: Double {
+            if !isEnabled && !isInert { return 0.5 }
+            return configuration.isPressed ? 0.8 : 1
+        }
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+                .opacity(opacity)
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius + 2, style: .continuous)
+                        .stroke(WatchLyTheme.focusRing, lineWidth: isFocused ? 2 : 0)
+                        .padding(-3)
+                )
+                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .hoverEffect(.highlight, isEnabled: isEnabled)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+        }
     }
 }
 
-// MARK: - Shimmer Skeleton Placeholder
+/// White for the one action a screen leads with, grey for everything beside it.
+struct WatchLyActionButton: View {
+    let title: String
+    var symbol: String? = nil
+    var isPrimary = true
+    var isBusy = false
+    var fillsWidth = false
+    var height: CGFloat = WatchLyTheme.minTapTarget
+    var cornerRadius: CGFloat = WatchLyRadius.control
+    var fontSize: CGFloat = 15.5
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(isPrimary ? .black : WatchLyTheme.textPrimary)
+                } else if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: fontSize, weight: .bold))
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .watchLyFont(size: fontSize, weight: .bold, relativeTo: .headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: !fillsWidth, vertical: true)
+            }
+            .foregroundStyle(isPrimary ? Color.black : WatchLyTheme.textPrimary)
+            .padding(.horizontal, fillsWidth ? 12 : height * 0.48)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height)
+            .background(
+                isPrimary ? WatchLyTheme.textPrimary : WatchLyTheme.secondaryAction,
+                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            )
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: cornerRadius))
+    }
+}
+
+/// One option in a row of filters: solid white when selected, outlined otherwise.
+struct WatchLyFilterCapsule: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .watchLyFont(size: 14.5, weight: .semibold, relativeTo: .subheadline)
+                .foregroundStyle(isSelected ? Color.black : WatchLyTheme.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, 15)
+                .padding(.vertical, 6)
+                .frame(minHeight: 36)
+                .background(isSelected ? WatchLyTheme.textPrimary : Color.clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(isSelected ? Color.clear : WatchLyTheme.borderInteractive, lineWidth: 1))
+                .frame(minHeight: WatchLyTheme.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: 18))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Round icon control. The circle can be smaller than 44 points; the touch area cannot.
+struct WatchLyCircleButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 38
+    var isPrimary = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.42, weight: isPrimary ? .black : .semibold))
+                .foregroundStyle(isPrimary ? Color.black : WatchLyTheme.textPrimary)
+                .frame(width: size, height: size)
+                .background(isPrimary ? WatchLyTheme.textPrimary : WatchLyTheme.surfaceElevated.opacity(0.75), in: Circle())
+                .overlay(
+                    Circle()
+                        .strokeBorder(WatchLyTheme.borderInteractive, lineWidth: 1.5)
+                        .opacity(isPrimary ? 0 : 1)
+                )
+                .frame(minWidth: WatchLyTheme.minTapTarget, minHeight: WatchLyTheme.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: max(size, WatchLyTheme.minTapTarget) / 2))
+        .accessibilityLabel(label)
+    }
+}
+
+/// Thin watched-time line: red over a light track, always paired with a text value or label.
+struct WatchedBar: View {
+    let progress: Double
+    var height: CGFloat = 3
+    var track: Color = WatchLyTheme.textPrimary
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                track
+                WatchLyTheme.accent
+                    .frame(width: geo.size.width * CGFloat(min(1, max(0.03, progress))))
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Loading Placeholder
 
 struct ShimmerView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: CGFloat = -1.0
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                WatchLyTheme.surface
-                LinearGradient(
-                    colors: [.clear, .white.opacity(0.065), .clear],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: geo.size.width * 0.65)
-                .offset(x: phase * geo.size.width * 1.4)
+                WatchLyTheme.surfaceElevated
+                if !reduceMotion {
+                    LinearGradient(
+                        colors: [.clear, .white.opacity(0.06), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: geo.size.width * 0.65)
+                    .offset(x: phase * geo.size.width * 1.4)
+                }
             }
             .clipped()
             .onAppear {
+                guard !reduceMotion else { return }
+                phase = -1.0
                 withAnimation(.linear(duration: 1.35).repeatForever(autoreverses: false)) {
                     phase = 1.2
                 }
             }
         }
+        .accessibilityHidden(true)
     }
 }
 
-// MARK: - Zero-Flicker Cached Image Loader (120Hz ProMotion Friendly)
+// MARK: - Cached Image Loader
 
 final class WatchLyImageCache {
     static let shared = WatchLyImageCache()
@@ -386,6 +622,8 @@ final class WatchLyImageCache {
         c.totalCostLimit = 140 * 1024 * 1024
         return c
     }()
+    private let tintLock = NSLock()
+    private var tintCache: [URL: Color] = [:]
 
     func image(for url: URL) -> UIImage? {
         cache.object(forKey: url as NSURL)
@@ -395,137 +633,221 @@ final class WatchLyImageCache {
         let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
         cache.setObject(image, forKey: url as NSURL, cost: cost)
     }
+
+    func clear() {
+        cache.removeAllObjects()
+        tintLock.withLock { tintCache.removeAll() }
+    }
+
+    func cachedTint(for url: URL) -> Color? {
+        tintLock.withLock { tintCache[url] }
+    }
+
+    private func storeTint(_ color: Color, for url: URL) {
+        tintLock.withLock { tintCache[url] = color }
+    }
+
+    func preloadImage(for url: URL) async {
+        if image(for: url) != nil { return }
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode),
+              let uiImage = UIImage(data: data) else { return }
+        store(uiImage, for: url)
+    }
+
+    func ambientTint(for url: URL) async -> Color? {
+        if let existing = cachedTint(for: url) {
+            return existing
+        }
+        await preloadImage(for: url)
+        guard let cgImage = image(for: url)?.cgImage else { return nil }
+        let extracted = await Task.detached(priority: .utility) {
+            Self.extractAmbientTint(from: cgImage)
+        }.value
+        guard let extracted else { return nil }
+        storeTint(extracted, for: url)
+        return extracted
+    }
+
+    private nonisolated static func extractAmbientTint(from cgImage: CGImage) -> Color? {
+        let side = 8
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        ctx.interpolationQuality = .low
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+
+        var weightedR = 0.0
+        var weightedG = 0.0
+        var weightedB = 0.0
+        var totalWeight = 0.0
+
+        for idx in stride(from: 0, to: pixels.count, by: 4) {
+            let r = Double(pixels[idx]) / 255.0
+            let g = Double(pixels[idx + 1]) / 255.0
+            let b = Double(pixels[idx + 2]) / 255.0
+            let maxC = max(r, max(g, b))
+            let minC = min(r, min(g, b))
+            let sat = maxC > 0 ? (maxC - minC) / maxC : 0
+            // Favor mid-tone chromatic pixels over pure black letterboxing or blown highlights
+            let weight = 0.25 + (sat * 1.4) * (1.0 - abs(maxC - 0.55))
+            weightedR += r * weight
+            weightedG += g * weight
+            weightedB += b * weight
+            totalWeight += weight
+        }
+
+        guard totalWeight > 0 else { return nil }
+        let average = UIColor(
+            red: weightedR / totalWeight,
+            green: weightedG / totalWeight,
+            blue: weightedB / totalWeight,
+            alpha: 1
+        )
+        var hue: CGFloat = 0
+        var saturation: CGFloat = 0
+        guard average.getHue(&hue, saturation: &saturation, brightness: nil, alpha: nil) else { return nil }
+        // Fixed brightness keeps white nav and heading text above 10:1 on any artwork
+        return Color(hue: Double(hue), saturation: Double(min(saturation, 0.36)), brightness: 0.25)
+    }
 }
 
-struct CachedImage<Placeholder: View>: View {
+struct WatchLyTitleLogo<Fallback: View>: View {
+    let logoURL: URL?
+    let title: String
+    let maxWidth: CGFloat
+    let maxHeight: CGFloat
+    var alignment: Alignment = .leading
+    @ViewBuilder let fallback: () -> Fallback
+
+    var body: some View {
+        Group {
+            if let logoURL {
+                CachedImage(
+                    url: logoURL,
+                    contentMode: .fit,
+                    placeholder: { fallback() },
+                    failure: { fallback() }
+                )
+                .frame(maxWidth: maxWidth, maxHeight: maxHeight, alignment: alignment)
+                .shadow(color: .black.opacity(0.55), radius: 8, y: 1)
+            } else {
+                fallback()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct CachedImage<Placeholder: View, Failure: View>: View {
+    private enum LoadState {
+        case loading
+        case loaded(UIImage, URL)
+        case failed
+    }
+
     let url: URL?
     var contentMode: ContentMode = .fill
     @ViewBuilder let placeholder: () -> Placeholder
+    @ViewBuilder let failure: () -> Failure
 
-    @State private var loadedImage: UIImage?
-    @State private var loadedURL: URL?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var state: LoadState = .loading
+
+    init(
+        url: URL?,
+        contentMode: ContentMode = .fill,
+        @ViewBuilder placeholder: @escaping () -> Placeholder,
+        @ViewBuilder failure: @escaping () -> Failure
+    ) {
+        self.url = url
+        self.contentMode = contentMode
+        self.placeholder = placeholder
+        self.failure = failure
+    }
 
     var body: some View {
         let cached = url.flatMap { WatchLyImageCache.shared.image(for: $0) }
-        let displayImage = (loadedURL == url ? loadedImage : nil) ?? cached
 
         ZStack {
-            if let uiImage = displayImage {
+            if let uiImage = cached {
                 Image(uiImage: uiImage)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
-                    .transition(.opacity.animation(.easeOut(duration: 0.22)))
             } else {
-                placeholder()
+                switch state {
+                case .loaded(let uiImage, let loadedURL) where loadedURL == url:
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .aspectRatio(contentMode: contentMode)
+                        .transition(reduceMotion ? .identity : .opacity.animation(.easeOut(duration: 0.2)))
+                case .failed:
+                    failure()
+                default:
+                    if url == nil {
+                        failure()
+                    } else {
+                        // Leaves at once, so a text placeholder never overlaps the title in the artwork
+                        placeholder().transition(.identity)
+                    }
+                }
             }
         }
         .task(id: url) {
             guard let url else {
-                loadedImage = nil
-                loadedURL = nil
+                state = .failed
                 return
             }
             if let existing = WatchLyImageCache.shared.image(for: url) {
-                loadedImage = existing
-                loadedURL = url
+                state = .loaded(existing, url)
                 return
             }
+            state = .loading
             do {
                 let (data, response) = try await URLSession.shared.data(from: url)
-                guard !Task.isCancelled,
-                      let http = response as? HTTPURLResponse,
+                guard !Task.isCancelled else { return }
+                guard let http = response as? HTTPURLResponse,
                       (200..<300).contains(http.statusCode),
-                      let uiImage = UIImage(data: data) else { return }
+                      let uiImage = UIImage(data: data) else {
+                    await MainActor.run { state = .failed }
+                    return
+                }
                 WatchLyImageCache.shared.store(uiImage, for: url)
                 await MainActor.run {
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        loadedImage = uiImage
-                        loadedURL = url
+                    if reduceMotion {
+                        state = .loaded(uiImage, url)
+                    } else {
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            state = .loaded(uiImage, url)
+                        }
                     }
                 }
             } catch {
-                // Keep placeholder silently on cancellation or offline failure
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    state = .failed
+                }
             }
         }
     }
 }
 
-// MARK: - Scroll Offset Preference Key for Transparent-to-Glass Floating Header
+// MARK: - Scroll Offset Preference Key
 
 struct ScrollOffsetPreferenceKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
-    }
-}
-
-// MARK: - Apple Liquid Glass Modifiers (iOS 26+ Native .glassEffect + Specular Fallback)
-
-enum WatchLyGlassStyle {
-    case dockClear
-    case controlClear
-    case frostedRegular
-}
-
-struct WatchLyLiquidGlassModifier<S: Shape>: ViewModifier {
-    let style: WatchLyGlassStyle
-    let shape: S
-    let interactive: Bool
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            // Pure single-pass native Apple Liquid Glass — zero extra stroke/shadow overlays so ProMotion stays locked at 120fps
-            switch style {
-            case .dockClear:
-                content
-                    .glassEffect(interactive ? .clear.interactive() : .clear, in: shape)
-            case .controlClear:
-                content
-                    .glassEffect(interactive ? .clear.interactive() : .clear, in: shape)
-            case .frostedRegular:
-                content
-                    .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
-            }
-        } else {
-            content
-                .background(.ultraThinMaterial, in: shape)
-                .overlay(
-                    shape
-                        .stroke(
-                            LinearGradient(
-                                colors: [.white.opacity(0.36), .white.opacity(0.08), .white.opacity(0.18)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.9
-                        )
-                        .allowsHitTesting(false)
-                )
-        }
-    }
-}
-
-struct WatchLyGlassGroup<Content: View>: View {
-    var spacing: CGFloat = 10
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: spacing) {
-                content()
-            }
-        } else {
-            content()
-        }
-    }
-}
-
-extension View {
-    func watchLyLiquidGlass<S: Shape>(
-        _ style: WatchLyGlassStyle = .controlClear,
-        in shape: S,
-        interactive: Bool = true
-    ) -> some View {
-        modifier(WatchLyLiquidGlassModifier(style: style, shape: shape, interactive: interactive))
     }
 }

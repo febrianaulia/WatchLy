@@ -1,1338 +1,1113 @@
 import SwiftUI
 
+/// The title window: a fixed-width sheet over the dimmed page on a wide screen, the whole screen on a phone.
 struct WatchLyDetailView: View {
-    let initialItem: MediaItem
-    @ObservedObject var tmdb: TMDBService
+    let viewport: CGSize
+    let topInset: CGFloat
+    let context: WatchLyCatalogContext
     @ObservedObject var store: WatchLyStore
     let onPlay: (PlaybackTarget) -> Void
     let onClose: () -> Void
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var currentItem: MediaItem
     @State private var detail: MediaDetail?
-    @State private var loadingDetail = true
-    @State private var selectedSeasonNumber = 1
+    @State private var detailError: String?
+    @State private var season = 1
     @State private var episodes: [TVEpisode] = []
-    @State private var loadingEpisodes = false
+    @State private var isLoadingEpisodes = false
+    @State private var episodesError: String?
+    @State private var showsAllEpisodes = false
+    @State private var showsAllRelated = false
+    @State private var isPastHero = false
 
-    @State private var synopsisExpanded = false
-    @State private var showAllEpisodes = false
-    @State private var showAllRelated = false
-    @State private var hoveredEpisodeId: Int?
-
-    // Authentic Netflix Modal Palette
-    private let modalBg = Color(red: 0.094, green: 0.094, blue: 0.094)       // #181818
-    private let cardSurface = Color(red: 0.184, green: 0.184, blue: 0.184)   // #2F2F2F
-    private let selectedRowBg = Color(red: 0.200, green: 0.200, blue: 0.200) // #333333
-    private let dividerColor = Color.white.opacity(0.16)
-    private let labelGrey = Color(white: 0.50)
+    private let topMargin: CGFloat = 28
+    private let collapsedEpisodes = 10
 
     init(
         item: MediaItem,
-        tmdb: TMDBService,
+        viewport: CGSize,
+        topInset: CGFloat,
+        context: WatchLyCatalogContext,
         store: WatchLyStore,
         onPlay: @escaping (PlaybackTarget) -> Void,
         onClose: @escaping () -> Void
     ) {
-        self.initialItem = item
-        self.tmdb = tmdb
+        self.viewport = viewport
+        self.topInset = topInset
+        self.context = context
         self.store = store
         self.onPlay = onPlay
         self.onClose = onClose
-        self._currentItem = State(initialValue: item)
+        _currentItem = State(initialValue: item)
     }
 
-    private var savedProgress: WatchProgress? {
-        store.progressFor(currentItem)
-    }
+    private var isCompact: Bool { context.metrics.isCompact }
+    private var width: CGFloat { isCompact ? viewport.width : min(875, viewport.width - 64) }
+    private var inset: CGFloat { isCompact ? context.metrics.sidePadding : 40 }
+    private var innerWidth: CGFloat { max(0, width - inset * 2) }
+    private var collapsedRelated: Int { isCompact ? 6 : 9 }
+    private var compactHeroHeight: CGFloat { (width * 9 / 16).rounded() + topInset }
 
-    private var primaryPlayTarget: PlaybackTarget {
-        if currentItem.isTV {
-            if let saved = savedProgress {
-                return PlaybackTarget(
-                    item: currentItem,
-                    season: saved.season,
-                    episode: saved.episode,
-                    episodeTitle: saved.episodeTitle,
-                    totalEpisodesInSeason: episodes.isEmpty ? nil : episodes.count
-                )
-            }
-            let firstEp = episodes.first
-            return PlaybackTarget(
-                item: currentItem,
-                season: selectedSeasonNumber,
-                episode: firstEp?.episodeNumber ?? 1,
-                episodeTitle: firstEp?.name,
-                totalEpisodesInSeason: episodes.isEmpty ? nil : episodes.count
-            )
-        }
-        return PlaybackTarget(
-            item: currentItem,
-            season: 1,
-            episode: 1,
-            episodeTitle: nil,
-            totalEpisodesInSeason: nil
-        )
-    }
+    private var isLoading: Bool { detail == nil && detailError == nil }
+    private var savedProgress: WatchProgress? { store.progressFor(currentItem) }
 
     var body: some View {
-        GeometryReader { outerGeo in
-            let isPhone = true
-            let modalWidth = outerGeo.size.width
-            let isCompact = true
-            let hPad: CGFloat = 16
-            let topInset = outerGeo.safeAreaInsets.top
+        ZStack(alignment: .top) {
+            (isCompact ? WatchLyTheme.surface : Color.black.opacity(0.7))
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
 
-            ZStack(alignment: .bottom) {
-                // Dimmed Netflix Backdrop (tapping outside closes on iPad)
-                Color.black.opacity(isPhone ? 1.0 : 0.76)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        if !isPhone { onClose() }
-                    }
-
-                // On iPhone: Full-Screen Edge-to-Edge Netflix Detail Sheet; On iPad: Wide Centered 920pt Modal
-                ZStack(alignment: .topTrailing) {
-                    modalBg
-
-                    ScrollViewReader { scrollProxy in
-                        ScrollView(showsIndicators: false) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Color.clear.frame(height: 0).id("detail-top")
-
-                                // 1. Edge-to-Edge 16:9 Netflix Hero Banner
-                                heroBanner(
-                                    width: modalWidth,
-                                    height: isPhone
-                                        ? max(240, modalWidth * 0.58) + topInset
-                                        : min(max(modalWidth * 0.54, 310), 495),
-                                    hPad: hPad,
-                                    isPhone: isPhone,
-                                    isCompact: isCompact
-                                )
-
-                                // 2. Main Modal Body Sections
-                                VStack(alignment: .leading, spacing: isPhone ? 26 : 36) {
-                                    // Authentic Netflix iPhone Action Stack (Full-Width White Play + Metadata + Icon Row)
-                                    if isPhone {
-                                        iPhoneHeaderAndActions {
-                                            withAnimation(.easeInOut(duration: 0.35)) {
-                                                scrollProxy.scrollTo("about-section", anchor: .top)
-                                            }
-                                        }
-                                    } else {
-                                        metadataTwoColumn(isCompact: isCompact) {
-                                            withAnimation(.easeInOut(duration: 0.35)) {
-                                                scrollProxy.scrollTo("about-section", anchor: .top)
-                                            }
-                                        }
-                                    }
-
-                                    // TV Series Episodes (Exact Netflix List Style)
-                                    if currentItem.isTV {
-                                        episodesSection(isCompact: isCompact, isPhone: isPhone)
-                                    }
-
-                                    // More Like This (3-Col Portrait Posters on iPhone, 3-Col Wide Cards on iPad)
-                                    if let related = detail?.relatedItems, !related.isEmpty {
-                                        moreLikeThisSection(related, isCompact: isCompact, isPhone: isPhone) { picked in
-                                            withAnimation(.easeOut(duration: 0.22)) {
-                                                currentItem = picked
-                                                synopsisExpanded = false
-                                                showAllEpisodes = false
-                                                showAllRelated = false
-                                                scrollProxy.scrollTo("detail-top", anchor: .top)
-                                            }
-                                        }
-                                    }
-
-                                    // Trailers & More
-                                    if let trailers = detail?.youtubeTrailers, !trailers.isEmpty {
-                                        trailersSection(trailers, isCompact: isCompact, isPhone: isPhone)
-                                    }
-
-                                    // Authentic Netflix "About [Title]" Footer Section
-                                    aboutSection(isPhone: isPhone)
-                                        .id("about-section")
-                                }
-                                .padding(.horizontal, hPad)
-                                .padding(.top, isPhone ? 4 : 10)
-                                .padding(.bottom, max(outerGeo.safeAreaInsets.bottom, 24) + 36)
-                            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Group {
+                        if isCompact {
+                            page(proxy: proxy).id("detail-top")
+                        } else {
+                            window(proxy: proxy)
                         }
                     }
-
-                    // Liquid Glass Circular Close Button (Top-Right, zero redundant shadow pass)
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: isPhone ? 14 : 16, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: isPhone ? 36 : 40, height: isPhone ? 36 : 40)
-                            .watchLyLiquidGlass(.controlClear, in: Circle())
-                    }
-                    .buttonStyle(CinemaCardButtonStyle())
-                    .padding(.top, isPhone ? max(topInset, 14) + 8 : 16)
-                    .padding(.trailing, isPhone ? 16 : 18)
-                    .accessibilityLabel("Close")
+                    .scrollThresholdMarker()
                 }
-                .frame(width: modalWidth)
-                .frame(maxHeight: isPhone ? .infinity : max(outerGeo.size.height - 26, 420))
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: isPhone ? 0 : 14,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 0,
-                        topTrailingRadius: isPhone ? 0 : 14,
-                        style: .continuous
-                    )
-                )
-                .overlay(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: isPhone ? 0 : 14,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 0,
-                        topTrailingRadius: isPhone ? 0 : 14,
-                        style: .continuous
-                    )
-                    .stroke(.white.opacity(isPhone ? 0 : 0.09), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(isPhone ? 0 : 0.75), radius: 36, y: 12)
-                .ignoresSafeArea(edges: isPhone ? .all : .bottom)
+                .modifier(ScrollThresholdObserver(isScrolled: $isPastHero, threshold: compactHeroHeight - topInset - 48))
+                .ignoresSafeArea(edges: isCompact ? .top : [])
             }
+
+            if isCompact { pinnedTitle }
+
+            closeButton
+                .frame(width: width, alignment: .trailing)
+                .padding(.top, isCompact ? 2 : topMargin + 8)
         }
-        .preferredColorScheme(.dark)
-        .task(id: "\(currentItem.tmdbType)-\(currentItem.id)") {
-            await loadFullDetail()
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onClose)
+        .task(id: currentItem.key) {
+            await load()
         }
     }
 
-    // MARK: - 1. Edge-to-Edge Netflix 16:9 Hero Banner
+    // Takes over once the artwork has scrolled away, so rows never run underneath the close button
+    private var pinnedTitle: some View {
+        Text(currentItem.displayTitle)
+            .watchLyFont(size: 17, weight: .semibold, relativeTo: .headline)
+            .foregroundStyle(WatchLyTheme.textPrimary)
+            .lineLimit(1)
+            .padding(.leading, inset)
+            .padding(.trailing, 60)
+            .frame(width: width, height: 48, alignment: .leading)
+            .background { SmokeBackdrop().padding(.bottom, -SmokeBackdrop.drift).ignoresSafeArea(edges: .top) }
+            .opacity(isPastHero ? 1 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isPastHero)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 
-    private func heroBanner(width: CGFloat, height: CGFloat, hPad: CGFloat, isPhone: Bool, isCompact: Bool) -> some View {
-        let isSaved = store.isSaved(currentItem)
-        let isLiked = store.isLiked(currentItem)
+    private var closeButton: some View {
+        Button(action: onClose) {
+            Image(systemName: "xmark")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .frame(width: 34, height: 34)
+                .background(WatchLyTheme.surface, in: Circle())
+                .frame(width: WatchLyTheme.minTapTarget, height: WatchLyTheme.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: 22))
+        .keyboardShortcut(.cancelAction)
+        .padding(.trailing, 9)
+        .accessibilityLabel("Close")
+    }
 
-        return ZStack(alignment: .bottomLeading) {
-            CachedImage(url: currentItem.backdropURL ?? currentItem.posterURL, contentMode: .fill) {
-                LinearGradient(
-                    colors: [cardSurface, modalBg],
-                    startPoint: .topTrailing,
-                    endPoint: .bottomLeading
+    private func page(proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            compactHero
+            sections(proxy: proxy, spacing: 38)
+                .padding(.top, 16)
+                .padding(.bottom, 40)
+        }
+        .frame(width: width)
+    }
+
+    private func window(proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            wideHero
+            sections(proxy: proxy, spacing: 44)
+                .padding(.top, 10)
+                .padding(.bottom, 44)
+        }
+        .frame(width: width)
+        .background(WatchLyTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.chip, style: .continuous))
+        .padding(.vertical, topMargin)
+        .frame(maxWidth: .infinity, minHeight: viewport.height, alignment: .top)
+        .background {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClose)
+                .accessibilityHidden(true)
+        }
+        .id("detail-top")
+    }
+
+    private func sections(proxy: ScrollViewProxy, spacing: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            VStack(alignment: .leading, spacing: 22) {
+                summary(proxy: proxy)
+                if let detailError {
+                    failure(detailError) { await load() }
+                }
+            }
+            .padding(.horizontal, inset)
+
+            if currentItem.isTV {
+                episodesSection.padding(.horizontal, inset)
+            }
+            if let related = detail?.relatedItems, !related.isEmpty {
+                relatedSection(related, proxy: proxy).padding(.horizontal, inset)
+            }
+            if let trailers = detail?.youtubeTrailers, !trailers.isEmpty {
+                trailersSection(trailers)
+            }
+            if detail != nil {
+                about.id("detail-about")
+            }
+        }
+    }
+
+    // MARK: - Hero
+
+    private func heroArtwork(height: CGFloat) -> some View {
+        WatchLyTheme.surfaceElevated
+            .overlay {
+                CachedImage(
+                    url: currentItem.backdropURL ?? currentItem.posterURL,
+                    contentMode: .fill,
+                    placeholder: { WatchLyTheme.surfaceElevated },
+                    failure: { WatchLyTheme.surfaceElevated }
                 )
             }
             .frame(width: width, height: height)
             .clipped()
-
-            if !isPhone {
-                LinearGradient(
-                    stops: [
-                        .init(color: modalBg.opacity(0.58), location: 0.0),
-                        .init(color: modalBg.opacity(0.18), location: 0.45),
-                        .init(color: .clear, location: 0.85)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            }
-
-            // Seamless Netflix Bottom Dissolve directly into #181818
-            LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(0.42), location: 0.0),
-                    .init(color: .clear, location: 0.25),
-                    .init(color: modalBg.opacity(0.38), location: 0.62),
-                    .init(color: modalBg.opacity(0.88), location: 0.86),
-                    .init(color: modalBg, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            // Foreground Overlay (Logo + Actions on iPad; Clean Logo on iPhone since Play bar sits below!)
-            HStack(alignment: .bottom, spacing: 16) {
-                VStack(alignment: .leading, spacing: isPhone ? 8 : 14) {
-                    WatchLyOriginalTag(label: currentItem.netflixBadgeLabel)
-
-                    if let logoURL = detail?.bestLogoURL {
-                        CachedImage(url: logoURL, contentMode: .fit) {
-                            fallbackDetailTitle(isCompact: isCompact, isPhone: isPhone)
-                        }
-                        .frame(
-                            maxWidth: isPhone ? width * 0.66 : (isCompact ? width * 0.72 : 420),
-                            maxHeight: isPhone ? 68 : (isCompact ? 82 : 118),
-                            alignment: .leading
-                        )
-                        .shadow(color: .black.opacity(0.7), radius: 12, y: 3)
-                    } else {
-                        fallbackDetailTitle(isCompact: isCompact, isPhone: isPhone)
-                    }
-
-                    // iPad Horizontal Action Row: [ ▶ Play ] ( + ) ( 👍 ) ( 🎬 )
-                    if !isPhone {
-                        HStack(spacing: 10) {
-                            Button { onPlay(primaryPlayTarget) } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: "play.fill")
-                                        .font(.system(size: 17, weight: .black))
-                                    Text(playButtonLabel)
-                                        .font(.system(size: 16.5, weight: .bold))
-                                }
-                                .foregroundStyle(.black)
-                                .padding(.horizontal, isCompact ? 24 : 32)
-                                .frame(height: 44)
-                                .background(.white, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                            }
-                            .buttonStyle(CinemaCardButtonStyle())
-                            .hoverEffect(.lift)
-
-                            Button {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                                    store.toggleSaved(currentItem)
-                                }
-                            } label: {
-                                netflixCircleIcon(symbol: isSaved ? "checkmark" : "plus", highlighted: isSaved)
-                            }
-                            .buttonStyle(CinemaCardButtonStyle())
-                            .hoverEffect(.lift)
-
-                            Button {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                                    store.toggleLiked(currentItem)
-                                }
-                            } label: {
-                                netflixCircleIcon(symbol: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup", highlighted: isLiked)
-                            }
-                            .buttonStyle(CinemaCardButtonStyle())
-                            .hoverEffect(.lift)
-
-                            if let trailerURL = detail?.trailerURL {
-                                Button { openURL(trailerURL) } label: {
-                                    netflixCircleIcon(symbol: "play.tv", highlighted: false)
-                                }
-                                .buttonStyle(CinemaCardButtonStyle())
-                                .hoverEffect(.lift)
-                            }
-                        }
-                        .padding(.top, 4)
-                    }
-                }
-
-                Spacer(minLength: 12)
-
-                if !isCompact, let lang = detail?.formattedLanguage {
-                    Text(lang.uppercased())
-                        .font(.system(size: 11, weight: .bold))
-                        .tracking(0.8)
-                        .foregroundStyle(.white.opacity(0.75))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(.black.opacity(0.45), in: Capsule())
-                        .overlay(Capsule().stroke(.white.opacity(0.24), lineWidth: 1))
-                        .padding(.bottom, 6)
-                }
-            }
-            .padding(.horizontal, hPad)
-            .padding(.bottom, isPhone ? 12 : 26)
-        }
-        .frame(width: width, height: height)
     }
 
-    // MARK: - 1B. Authentic Netflix iPhone Action Bar + Metadata + Icon Row
-
-    private func iPhoneHeaderAndActions(onTapMoreCast: @escaping () -> Void) -> some View {
-        let isSaved = store.isSaved(currentItem)
-        let isLiked = store.isLiked(currentItem)
-        let synopsisText = (detail?.overview?.isEmpty == false ? detail?.overview : currentItem.overview)
-            ?? "No description available yet."
-        let isLongSynopsis = synopsisText.count > 220
-
-        return VStack(alignment: .leading, spacing: 14) {
-            // Stats Row: 95% Match · 2026 · 1 Season · HD · ★ 8.1
-            HStack(spacing: 8) {
-                if let match = currentItem.matchScore {
-                    Text("\(match)% Match")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(WatchLyTheme.matchGreen)
-                }
-                if !currentItem.year.isEmpty {
-                    Text(currentItem.year)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.78))
-                }
-                if let runtime = detail?.formattedRuntime {
-                    Text(runtime)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.78))
-                }
-                QualityBadge(text: "HD")
-                if let rating = currentItem.formattedRating {
-                    HStack(spacing: 3) {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.yellow)
-                        Text(rating)
-                            .font(.system(size: 13, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
-                }
-            }
-
-            // Iconic Netflix iPhone Full-Width Solid White Play Button
-            Button { onPlay(primaryPlayTarget) } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 16, weight: .black))
-                    Text(playButtonLabel)
-                        .font(.system(size: 16, weight: .bold))
-                }
-                .foregroundStyle(.black)
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
-                .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            .buttonStyle(CinemaCardButtonStyle())
-
-            // Synopsis with Read More
-            VStack(alignment: .leading, spacing: 5) {
-                Text(synopsisText)
-                    .font(.system(size: 14, weight: .regular))
-                    .lineSpacing(4)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(synopsisExpanded ? nil : 4)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if isLongSynopsis {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.25)) { synopsisExpanded.toggle() }
-                    } label: {
-                        Text(synopsisExpanded ? "Show less" : "Read more")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.60))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            // Compact Cast & Director line (Netflix iPhone style)
-            VStack(alignment: .leading, spacing: 4) {
-                if let cast = detail?.credits?.cast, !cast.isEmpty {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("Cast: \(cast.prefix(3).map(\.name).joined(separator: ", "))")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(labelGrey)
-                            .lineLimit(1)
-                        if cast.count > 3 {
-                            Button("more", action: onTapMoreCast)
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.72))
-                                .buttonStyle(.plain)
-                        }
-                    }
-                }
-                if let creator = detail?.directorOrCreator {
-                    Text("\(currentItem.isTV ? "Creators" : "Director"): \(creator)")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(labelGrey)
-                        .lineLimit(1)
-                }
-            }
-
-            // Iconic Netflix iPhone Horizontal Icon Action Row: [ + My List ] [ 👍 Rate ] [ 🎬 Trailer ]
-            HStack(spacing: 34) {
-                Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                        store.toggleSaved(currentItem)
-                    }
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: isSaved ? "checkmark" : "plus")
-                            .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(isSaved ? WatchLyTheme.matchGreen : .white)
-                            .frame(height: 24)
-                        Text("My List")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.75))
-                    }
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                        store.toggleLiked(currentItem)
-                    }
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(height: 24)
-                        Text(isLiked ? "Liked" : "Rate")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.75))
-                    }
-                }
-                .buttonStyle(.plain)
-
-                if let trailerURL = detail?.trailerURL {
-                    Button { openURL(trailerURL) } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: "play.tv")
-                                .font(.system(size: 20, weight: .medium))
-                                .foregroundStyle(.white)
-                                .frame(height: 24)
-                            Text("Trailer")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.75))
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Spacer()
-            }
-            .padding(.top, 4)
+    private func titleLogo(maxWidth: CGFloat, maxHeight: CGFloat, fontSize: CGFloat) -> some View {
+        WatchLyTitleLogo(
+            logoURL: detail?.bestLogoURL ?? context.tmdb.cachedLogoURL(for: currentItem),
+            title: currentItem.displayTitle,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+            alignment: .bottomLeading
+        ) {
+            Text(currentItem.displayTitle)
+                .watchLyFont(size: fontSize, weight: .bold, relativeTo: .largeTitle)
+                .tracking(-0.5)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .frame(maxWidth: width * 0.8, alignment: .leading)
         }
     }
 
-    private func netflixCircleIcon(symbol: String, highlighted: Bool) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(highlighted ? WatchLyTheme.matchGreen : .white)
-            .frame(width: 44, height: 44)
-            .background(.ultraThinMaterial, in: Circle())
-            .overlay(
-                Circle()
-                    .stroke(.white.opacity(highlighted ? 0.85 : 0.42), lineWidth: 1.5)
-            )
-    }
-
-    private var playButtonLabel: String {
-        if currentItem.isTV {
-            if let saved = savedProgress {
-                return "Resume S\(saved.season):E\(saved.episode)"
-            }
-            return "Play"
-        }
-        return savedProgress != nil ? "Resume" : "Play"
-    }
-
-    private func fallbackDetailTitle(isCompact: Bool, isPhone: Bool) -> some View {
-        Text(currentItem.displayTitle)
-            .font(.system(size: isPhone ? 26 : (isCompact ? 32 : 44), weight: .bold, design: .default))
-            .tracking(isPhone ? -0.6 : -1.0)
-            .lineLimit(2)
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.7), radius: 14, y: 3)
-    }
-
-    // MARK: - 2. Iconic Netflix Two-Column Metadata & Synopsis (iPad)
-
-    @ViewBuilder
-    private func metadataTwoColumn(isCompact: Bool, onTapMoreCast: @escaping () -> Void) -> some View {
-        let synopsisText = (detail?.overview?.isEmpty == false ? detail?.overview : currentItem.overview)
-            ?? "No description available yet."
-        let isLongSynopsis = synopsisText.count > 260
-
-        let leftColumn = VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                if let match = currentItem.matchScore {
-                    Text("\(match)% Match")
-                        .font(.system(size: 15.5, weight: .bold))
-                        .foregroundStyle(WatchLyTheme.matchGreen)
-                }
-                if !currentItem.year.isEmpty {
-                    Text(currentItem.year)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.78))
-                }
-                if let runtime = detail?.formattedRuntime {
-                    Text(runtime)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.78))
-                }
-                QualityBadge(text: "HD")
-                if let rating = currentItem.formattedRating {
-                    HStack(spacing: 4) {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.yellow)
-                        Text(rating)
-                            .font(.system(size: 14, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.88))
-                    }
-                }
-            }
-
-            HStack(spacing: 9) {
-                Text(currentItem.isTV ? "TV-14" : "PG-13")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 2.5)
-                            .stroke(.white.opacity(0.42), lineWidth: 1)
-                    )
-
-                if let genres = detail?.genres, !genres.isEmpty {
-                    Text(genres.prefix(3).map(\.name).joined(separator: ", "))
-                        .font(.system(size: 13.5, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .lineLimit(1)
-                }
-            }
-
-            if let tagline = detail?.tagline, !tagline.isEmpty {
-                Text("“\(tagline)”")
-                    .font(.system(size: 14.5, weight: .medium).italic())
-                    .foregroundStyle(.white.opacity(0.68))
-                    .padding(.top, 2)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(synopsisText)
-                    .font(.system(size: 15, weight: .regular))
-                    .lineSpacing(5)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(synopsisExpanded ? nil : 4)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if isLongSynopsis {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            synopsisExpanded.toggle()
-                        }
-                    } label: {
-                        Text(synopsisExpanded ? "Show less" : "Read more")
-                            .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.62))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.top, 4)
-        }
-
-        let rightColumn = VStack(alignment: .leading, spacing: 11) {
-            if let cast = detail?.credits?.cast, !cast.isEmpty {
-                let topNames = cast.prefix(3).map(\.name).joined(separator: ", ")
-                VStack(alignment: .leading, spacing: 2) {
-                    (
-                        Text("Cast: ")
-                            .foregroundStyle(labelGrey)
-                        +
-                        Text(topNames)
-                            .foregroundStyle(.white.opacity(0.90))
-                        +
-                        Text(cast.count > 3 ? ", " : "")
-                            .foregroundStyle(.white.opacity(0.90))
-                    )
-                    .font(.system(size: 13.5))
-                    .lineSpacing(3.5)
-
-                    if cast.count > 3 {
-                        Button(action: onTapMoreCast) {
-                            Text("more")
-                                .font(.system(size: 13.5, weight: .medium).italic())
-                                .foregroundStyle(.white.opacity(0.75))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            if let genres = detail?.genres, !genres.isEmpty {
-                netflixMetaLine(label: "Genres", value: genres.map(\.name).joined(separator: ", "))
-            }
-
-            if let creator = detail?.directorOrCreator {
-                netflixMetaLine(label: currentItem.isTV ? "Creators" : "Director", value: creator)
-            }
-
-            if let status = detail?.status, !status.isEmpty {
-                netflixMetaLine(label: "Status", value: status)
-            }
-        }
-
-        if isCompact {
-            VStack(alignment: .leading, spacing: 18) {
-                leftColumn
-                rightColumn
-            }
-        } else {
-            HStack(alignment: .top, spacing: 36) {
-                leftColumn
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                rightColumn
-                    .frame(width: 245, alignment: .leading)
-            }
-        }
-    }
-
-    private func netflixMetaLine(label: String, value: String) -> some View {
-        (
-            Text("\(label): ")
-                .foregroundStyle(labelGrey)
-            +
-            Text(value)
-                .foregroundStyle(.white.opacity(0.90))
-        )
-        .font(.system(size: 13.5))
-        .lineSpacing(3.5)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    // MARK: - 3. Authentic Netflix Episodes Section
-
-    private func episodesSection(isCompact: Bool, isPhone: Bool) -> some View {
-        let seasons = detail?.regularSeasons ?? []
-        let activeSeasonName = seasons.first(where: { $0.seasonNumber == selectedSeasonNumber })?.name ?? "Season \(selectedSeasonNumber)"
-        let displayedEpisodes = showAllEpisodes ? episodes : Array(episodes.prefix(10))
-
-        return VStack(alignment: .leading, spacing: 14) {
-            if isPhone {
-                Rectangle().fill(dividerColor).frame(height: 1)
-            }
-
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Episodes")
-                        .font(.system(size: isPhone ? 19 : 24, weight: .bold, design: .default))
-                        .tracking(-0.3)
-                        .foregroundStyle(.white)
-
-                    if !episodes.isEmpty {
-                        Text("\(activeSeasonName) · \(episodes.count) Episodes")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(labelGrey)
-                    }
-                }
-
-                Spacer()
-
-                if !seasons.isEmpty {
-                    Menu {
-                        ForEach(seasons) { season in
-                            Button {
-                                selectedSeasonNumber = season.seasonNumber
-                                showAllEpisodes = false
-                                Task { await loadEpisodes(season: season.seasonNumber) }
-                            } label: {
-                                HStack {
-                                    Text(season.name)
-                                    if let count = season.episodeCount {
-                                        Text("(\(count) Episodes)")
-                                    }
-                                    if season.seasonNumber == selectedSeasonNumber {
-                                        Image(systemName: "checkmark")
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text(activeSeasonName)
-                                .font(.system(size: isPhone ? 13.5 : 15, weight: .semibold))
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 11, weight: .bold))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, isPhone ? 13 : 16)
-                        .frame(height: isPhone ? 36 : 40)
-                        .background(Color(red: 0.14, green: 0.14, blue: 0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .stroke(Color(white: 0.34), lineWidth: 1)
-                        )
-                    }
-                }
-            }
-
-            if loadingEpisodes {
-                VStack(spacing: 12) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        ShimmerView()
-                            .frame(height: isPhone ? 84 : 102)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                    }
-                }
-            } else if episodes.isEmpty {
-                Text("Tap Play above to start \(activeSeasonName), Episode 1.")
-                    .font(.system(size: 14))
-                    .foregroundStyle(labelGrey)
-                    .padding(.vertical, 8)
-            } else {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(displayedEpisodes.enumerated()), id: \.element.id) { idx, ep in
-                        let isWatching = savedProgress?.season == ep.seasonNumber && savedProgress?.episode == ep.episodeNumber
-                        let isHighlighted = isWatching || (savedProgress == nil && idx == 0) || hoveredEpisodeId == ep.id
-
-                        netflixEpisodeRow(
-                            ep: ep,
-                            isHighlighted: isHighlighted,
-                            watchProgress: isWatching ? (savedProgress?.progress ?? 0.2) : nil,
-                            isCompact: isCompact,
-                            isPhone: isPhone
-                        )
-                        .onHover { hovering in
-                            withAnimation(.easeOut(duration: 0.15)) {
-                                hoveredEpisodeId = hovering ? ep.id : (hoveredEpisodeId == ep.id ? nil : hoveredEpisodeId)
-                            }
-                        }
-
-                        if idx < displayedEpisodes.count - 1 {
-                            Rectangle()
-                                .fill(dividerColor)
-                                .frame(height: 1)
-                        }
-                    }
-                }
-
-                if episodes.count > 10 {
-                    netflixExpandDivider(expanded: showAllEpisodes) {
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            showAllEpisodes.toggle()
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func netflixEpisodeRow(
-        ep: TVEpisode,
-        isHighlighted: Bool,
-        watchProgress: Double?,
-        isCompact: Bool,
-        isPhone: Bool
-    ) -> some View {
-        Button {
-            let target = PlaybackTarget(
-                item: currentItem,
-                season: ep.seasonNumber,
-                episode: ep.episodeNumber,
-                episodeTitle: ep.name,
-                totalEpisodesInSeason: episodes.count
-            )
-            onPlay(target)
-        } label: {
-            if isPhone {
-                // Authentic Netflix iPhone Episode Cell (Thumbnail + Title/Runtime on top, Overview underneath)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .center, spacing: 12) {
-                        ZStack {
-                            CachedImage(url: ep.stillURL ?? currentItem.cardBackdropURL, contentMode: .fill) {
-                                ShimmerView()
-                            }
-                            .frame(width: 124, height: 70)
-                            .clipped()
-
-                            Color.black.opacity(0.24)
-
-                            Circle()
-                                .fill(.black.opacity(0.58))
-                                .frame(width: 34, height: 34)
-                                .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.4))
-                                .overlay(
-                                    Image(systemName: "play.fill")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .offset(x: 1)
-                                )
-
-                            if let watchProgress {
-                                VStack {
-                                    Spacer()
-                                    GeometryReader { g in
-                                        ZStack(alignment: .leading) {
-                                            Rectangle().fill(.white.opacity(0.28))
-                                            Rectangle()
-                                                .fill(WatchLyTheme.netflixRed)
-                                                .frame(width: g.size.width * CGFloat(watchProgress))
-                                        }
-                                    }
-                                    .frame(height: 3)
-                                }
-                            }
-                        }
-                        .frame(width: 124, height: 70)
-                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("\(ep.episodeNumber). \(ep.name)")
-                                .font(.system(size: 14.5, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-
-                            if let runtime = ep.formattedRuntime {
-                                Text(runtime)
-                                    .font(.system(size: 12.5, weight: .medium))
-                                    .monospacedDigit()
-                                    .foregroundStyle(labelGrey)
-                            }
-                        }
-                        Spacer(minLength: 4)
-                    }
-
-                    if let overview = ep.overview, !overview.isEmpty {
-                        Text(overview)
-                            .font(.system(size: 13))
-                            .foregroundStyle(Color(white: 0.72))
-                            .lineSpacing(3)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-                .padding(.vertical, 14)
-                .padding(.horizontal, isHighlighted ? 8 : 0)
-                .background(
-                    isHighlighted ? selectedRowBg.opacity(0.65) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                )
-                .contentShape(Rectangle())
-            } else {
-                HStack(alignment: .center, spacing: isCompact ? 12 : 18) {
-                    if !isCompact {
-                        Text("\(ep.episodeNumber)")
-                            .font(.system(size: 22, weight: .regular, design: .default))
-                            .monospacedDigit()
-                            .foregroundStyle(Color(white: 0.82))
-                            .frame(width: 34, alignment: .center)
-                    }
-
-                    ZStack {
-                        CachedImage(url: ep.stillURL ?? currentItem.cardBackdropURL, contentMode: .fill) {
-                            ShimmerView()
-                        }
-                        .frame(width: isCompact ? 128 : 154, height: isCompact ? 72 : 88)
-                        .clipped()
-
-                        Color.black.opacity(isHighlighted ? 0.26 : 0.18)
-
-                        Circle()
-                            .fill(.black.opacity(0.55))
-                            .frame(width: 42, height: 42)
-                            .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.6))
-                            .overlay(
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .offset(x: 1.5)
-                            )
-                            .opacity(isHighlighted ? 1 : 0.72)
-
-                        if let watchProgress {
-                            VStack {
-                                Spacer()
-                                GeometryReader { g in
-                                    ZStack(alignment: .leading) {
-                                        Rectangle().fill(.white.opacity(0.28))
-                                        Rectangle()
-                                            .fill(WatchLyTheme.netflixRed)
-                                            .frame(width: g.size.width * CGFloat(watchProgress))
-                                    }
-                                }
-                                .frame(height: 3)
-                            }
-                        }
-                    }
-                    .frame(width: isCompact ? 128 : 154, height: isCompact ? 72 : 88)
-                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(isCompact ? "\(ep.episodeNumber). \(ep.name)" : ep.name)
-                                .font(.system(size: 15.5, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-
-                            Spacer()
-
-                            if let runtime = ep.formattedRuntime {
-                                Text(runtime)
-                                    .font(.system(size: 14.5, weight: .regular))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.white.opacity(0.84))
-                            }
-                        }
-
-                        Text(ep.overview?.isEmpty == false ? ep.overview! : "Watch Episode \(ep.episodeNumber) on WatchLy.")
-                            .font(.system(size: 13.5, weight: .regular))
-                            .foregroundStyle(Color(white: 0.72))
-                            .lineSpacing(3.5)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-                .padding(.horizontal, isCompact ? 10 : 18)
-                .padding(.vertical, 18)
-                .background(
-                    isHighlighted ? selectedRowBg : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 5, style: .continuous)
-                )
-                .contentShape(Rectangle())
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - 4. Authentic Netflix "More Like This" Grid
-
-    private func moreLikeThisSection(_ items: [MediaItem], isCompact: Bool, isPhone: Bool, onSelect: @escaping (MediaItem) -> Void) -> some View {
-        let visibleItems = showAllRelated ? Array(items.prefix(12)) : Array(items.prefix(isPhone ? 9 : 6))
-        let cols = Array(
-            repeating: GridItem(.flexible(), spacing: isPhone ? 10 : 16, alignment: .top),
-            count: isPhone ? 3 : (isCompact ? 2 : 3)
-        )
-
-        return VStack(alignment: .leading, spacing: isPhone ? 14 : 18) {
-            if isPhone {
-                Rectangle().fill(dividerColor).frame(height: 1)
-            }
-
-            Text("More Like This")
-                .font(.system(size: isPhone ? 19 : 24, weight: .bold, design: .default))
-                .tracking(-0.3)
-                .foregroundStyle(.white)
-
-            LazyVGrid(columns: cols, spacing: isPhone ? 10 : 16) {
-                ForEach(visibleItems) { related in
-                    if isPhone {
-                        // Crisp 3-column Netflix iPhone Poster Grid
-                        Button { onSelect(related) } label: {
-                            NetflixPosterCard(item: related, showTitleFooter: false)
-                        }
-                        .buttonStyle(CinemaCardButtonStyle())
-                    } else {
-                        moreLikeThisCard(related) {
-                            onSelect(related)
-                        }
-                    }
-                }
-            }
-
-            if items.count > (isPhone ? 9 : 6) {
-                netflixExpandDivider(expanded: showAllRelated) {
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        showAllRelated.toggle()
-                    }
-                }
-            }
-        }
-    }
-
-    private func moreLikeThisCard(_ related: MediaItem, onTap: @escaping () -> Void) -> some View {
-        let isSaved = store.isSaved(related)
-
-        return VStack(alignment: .leading, spacing: 0) {
-            Button(action: onTap) {
-                ZStack(alignment: .bottomLeading) {
-                    CachedImage(url: related.cardBackdropURL, contentMode: .fill) {
-                        ShimmerView()
-                    }
-                    .frame(height: 142)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
-
+    private var compactHero: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heroArtwork(height: compactHeroHeight)
+                .overlay {
+                    // The top keeps the status bar readable; the bottom reaches the page color behind the title
                     LinearGradient(
                         stops: [
-                            .init(color: .black.opacity(0.32), location: 0.0),
-                            .init(color: .clear, location: 0.35),
-                            .init(color: .black.opacity(0.78), location: 1.0)
+                            .init(color: .black.opacity(0.55), location: 0),
+                            .init(color: .black.opacity(0), location: 0.3),
+                            .init(color: WatchLyTheme.surface.opacity(0.5), location: 0.62),
+                            .init(color: WatchLyTheme.surface, location: 1)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
-
-                    VStack {
-                        HStack {
-                            Image("WatchLyLogo")
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(width: 18, height: 18)
-                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                            Spacer()
-                            Text(related.isTV ? "Series" : "Movie")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.88))
-                                .shadow(color: .black.opacity(0.8), radius: 4)
-                        }
-                        .padding(10)
-                        Spacer()
-                    }
-
-                    Text(related.displayTitle)
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .shadow(color: .black.opacity(0.85), radius: 6, y: 1)
-                        .padding(12)
+                    .allowsHitTesting(false)
                 }
+                .overlay(alignment: .bottomLeading) {
+                    titleLogo(maxWidth: width * 0.62, maxHeight: 96, fontSize: 30)
+                        .padding(.horizontal, inset)
+                        .padding(.bottom, 6)
+                }
+
+            VStack(alignment: .leading, spacing: 16) {
+                watchedTime
+                WatchLyActionButton(title: playTitle, symbol: "play.fill", fillsWidth: true, height: 46, fontSize: 16.5) {
+                    onPlay(primaryTarget)
+                }
+                labelledActions
             }
-            .buttonStyle(.plain)
-
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let match = related.matchScore {
-                            Text("\(match)% Match")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(WatchLyTheme.matchGreen)
-                        }
-                        HStack(spacing: 6) {
-                            QualityBadge(text: "HD")
-                            if !related.year.isEmpty {
-                                Text(related.year)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.76))
-                            }
-                        }
-                    }
-
-                    Spacer()
-
-                    Button {
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.72)) {
-                            store.toggleSaved(related)
-                        }
-                    } label: {
-                        Image(systemName: isSaved ? "checkmark" : "plus")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Color.black.opacity(0.32), in: Circle())
-                            .overlay(
-                                Circle().stroke(.white.opacity(isSaved ? 0.95 : 0.55), lineWidth: 1.5)
-                            )
-                    }
-                    .buttonStyle(CinemaCardButtonStyle())
-                }
-
-                Button(action: onTap) {
-                    Text(related.overview?.isEmpty == false ? related.overview! : "Tap to explore this title on WatchLy.")
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundStyle(Color(white: 0.80))
-                        .lineSpacing(3.5)
-                        .lineLimit(4)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(14)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, inset)
+            .padding(.top, 14)
         }
-        .background(cardSurface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .hoverEffect(.lift)
     }
 
-    // MARK: - 5. Trailers & More Section
+    private var wideHero: some View {
+        heroArtwork(height: (width * 9 / 16).rounded())
+            .overlay {
+                // At least 46% behind a large text title and 60% behind the time label, for 3:1 and 4.5:1 on a white frame
+                LinearGradient(
+                    stops: [
+                        .init(color: WatchLyTheme.surface.opacity(0), location: 0.18),
+                        .init(color: WatchLyTheme.surface.opacity(0.52), location: 0.5),
+                        .init(color: WatchLyTheme.surface.opacity(0.86), location: 0.76),
+                        .init(color: WatchLyTheme.surface, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .allowsHitTesting(false)
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 18) {
+                    titleLogo(maxWidth: width * 0.4, maxHeight: 120, fontSize: 36)
+                    watchedTime.frame(maxWidth: 340)
+                    roundActions
+                }
+                .padding(.horizontal, inset)
+                .padding(.bottom, 20)
+            }
+    }
 
-    private func trailersSection(_ trailers: [MediaVideo], isCompact: Bool, isPhone: Bool) -> some View {
-        let cols = Array(
-            repeating: GridItem(.flexible(), spacing: isPhone ? 12 : 16, alignment: .top),
-            count: isPhone ? 1 : (isCompact ? 2 : 3)
-        )
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("Trailers & More")
-                .font(.system(size: isPhone ? 19 : 24, weight: .bold, design: .default))
-                .tracking(-0.3)
-                .foregroundStyle(.white)
+    @ViewBuilder
+    private var watchedTime: some View {
+        if let progress = savedProgress, let time = progress.timeLabel {
+            HStack(spacing: 12) {
+                WatchedBar(progress: progress.progress, height: 3, track: WatchLyTheme.textMuted)
+                Text(time)
+                    .watchLyFont(size: 14, weight: .medium, relativeTo: .subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+            }
+        }
+    }
 
-            LazyVGrid(columns: cols, spacing: 14) {
-                ForEach(trailers.prefix(isPhone ? 2 : 3)) { video in
-                    Button {
-                        if let url = video.youtubeURL { openURL(url) }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ZStack {
-                                CachedImage(url: video.thumbnailURL, contentMode: .fill) {
-                                    ShimmerView()
-                                }
-                                .frame(height: isPhone ? 185 : 132)
-                                .frame(maxWidth: .infinity)
-                                .clipped()
+    private var roundActions: some View {
+        let isSaved = store.isSaved(currentItem)
+        let isLiked = store.isLiked(currentItem)
 
-                                Color.black.opacity(0.28)
+        return HStack(spacing: 6) {
+            WatchLyActionButton(title: playTitle, symbol: "play.fill", height: 42) {
+                onPlay(primaryTarget)
+            }
+            .padding(.trailing, 4)
 
-                                Circle()
-                                    .fill(.black.opacity(0.60))
-                                    .frame(width: 44, height: 44)
-                                    .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.6))
-                                    .overlay(
-                                        Image(systemName: "play.fill")
-                                            .font(.system(size: 15, weight: .bold))
-                                            .foregroundStyle(.white)
-                                            .offset(x: 1.5)
-                                    )
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            WatchLyCircleButton(
+                symbol: isSaved ? "checkmark" : "plus",
+                label: isSaved ? "Remove from My List" : "Add to My List",
+                size: 40
+            ) {
+                store.toggleSaved(currentItem)
+            }
 
-                            Text(video.name)
-                                .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
-                    }
-                    .buttonStyle(CinemaCardButtonStyle(pressedScale: 0.97))
-                    .hoverEffect(.lift)
+            WatchLyCircleButton(
+                symbol: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                label: isLiked ? "Remove Like" : "Like",
+                size: 40
+            ) {
+                store.toggleLiked(currentItem)
+            }
+
+            if let trailerURL = detail?.trailerURL {
+                WatchLyCircleButton(symbol: "film", label: "Watch the trailer on YouTube", size: 40) {
+                    openURL(trailerURL)
                 }
             }
         }
     }
 
-    // MARK: - 6. Iconic Netflix "About [Title]" Footer
+    // On a phone there is room for words under the icons, which a bare circle would leave to guessing
+    private var labelledActions: some View {
+        let isSaved = store.isSaved(currentItem)
+        let isLiked = store.isLiked(currentItem)
 
-    private func aboutSection(isPhone: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Rectangle()
-                .fill(dividerColor)
-                .frame(height: 1)
+        return HStack(alignment: .top, spacing: 14) {
+            LabelledIconButton(symbol: isSaved ? "checkmark" : "plus", title: "My List") {
+                store.toggleSaved(currentItem)
+            }
+            .accessibilityLabel(isSaved ? "Remove from My List" : "Add to My List")
 
-            (
-                Text("About ")
-                    .font(.system(size: isPhone ? 19 : 22, weight: .regular, design: .default))
-                +
-                Text(currentItem.displayTitle)
-                    .font(.system(size: isPhone ? 19 : 22, weight: .bold, design: .default))
+            LabelledIconButton(symbol: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup", title: isLiked ? "Liked" : "Like") {
+                store.toggleLiked(currentItem)
+            }
+            .accessibilityLabel(isLiked ? "Remove Like" : "Like")
+
+            if let trailerURL = detail?.trailerURL {
+                LabelledIconButton(symbol: "film", title: "Trailer") {
+                    openURL(trailerURL)
+                }
+                .accessibilityLabel("Watch the trailer on YouTube")
+            }
+        }
+    }
+
+    private var playTitle: String {
+        guard let saved = savedProgress else { return "Play" }
+        return currentItem.isTV ? "Resume S\(saved.season):E\(saved.episode)" : "Resume"
+    }
+
+    private var primaryTarget: PlaybackTarget {
+        let total = episodes.isEmpty ? nil : episodes.count
+        guard currentItem.isTV else {
+            return PlaybackTarget(item: currentItem, season: 1, episode: 1, episodeTitle: nil, totalEpisodesInSeason: nil)
+        }
+        if let saved = savedProgress {
+            return PlaybackTarget(
+                item: currentItem,
+                season: saved.season,
+                episode: saved.episode,
+                episodeTitle: saved.episodeTitle,
+                totalEpisodesInSeason: saved.season == season ? total : nil
             )
-            .foregroundStyle(.white)
-            .padding(.top, 4)
+        }
+        return PlaybackTarget(
+            item: currentItem,
+            season: season,
+            episode: episodes.first?.episodeNumber ?? 1,
+            episodeTitle: episodes.first?.name,
+            totalEpisodesInSeason: total
+        )
+    }
+
+    // MARK: - Summary
+
+    private func summary(proxy: ScrollViewProxy) -> some View {
+        let layout = isCompact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 28))
+
+        return layout {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 9) {
+                    if !currentItem.year.isEmpty {
+                        Text(currentItem.year)
+                    }
+                    if let length = detail?.lengthLabel {
+                        Text(length)
+                    }
+                    if let age = detail?.certification {
+                        AgeRatingBox(text: age)
+                    }
+                }
+                .watchLyFont(size: 14.5, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+
+                if let overview = currentItem.overview ?? detail?.overview, !overview.isEmpty {
+                    Text(overview)
+                        .watchLyFont(size: 15, relativeTo: .body)
+                        .lineSpacing(4)
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if !isLoading {
+                    Text("TMDB has no description for this title yet.")
+                        .watchLyFont(size: 15, relativeTo: .body)
+                        .foregroundStyle(WatchLyTheme.textMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: isCompact ? 6 : 10) {
+                if isLoading {
+                    ForEach([220, 180], id: \.self) { lineWidth in
+                        ShimmerView()
+                            .frame(width: lineWidth, height: 13)
+                            .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.tag))
+                    }
+                    .accessibilityHidden(true)
+                }
+                if let cast = detail?.credits?.cast, !cast.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        fact("Cast", cast.prefix(3).map(\.name).joined(separator: ", "))
+                        if cast.count > 3 {
+                            Button {
+                                scroll(to: "detail-about", proxy: proxy)
+                            } label: {
+                                Text("Full cast")
+                                    .watchLyFont(size: 14, relativeTo: .footnote)
+                                    .underline()
+                                    .foregroundStyle(WatchLyTheme.textSecondary)
+                                    .frame(minWidth: WatchLyTheme.minTapTarget, minHeight: WatchLyTheme.minTapTarget, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(WatchLyControlStyle())
+                        }
+                    }
+                }
+                if let genres = detail?.genres, !genres.isEmpty {
+                    fact("Genres", genres.map(\.name).joined(separator: ", "))
+                }
+            }
+            .frame(maxWidth: isCompact ? .infinity : 240, alignment: .leading)
+        }
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        Text("\(Text("\(label): ").foregroundStyle(WatchLyTheme.textMuted))\(value)")
+            .watchLyFont(size: 14, relativeTo: .footnote)
+            .lineSpacing(3)
+            .foregroundStyle(WatchLyTheme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .watchLyFont(size: context.metrics.headingSize, weight: .bold, relativeTo: .title3)
+            .foregroundStyle(WatchLyTheme.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func failure(_ message: String, retry: @escaping () async -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Some details did not load")
+                    .watchLyFont(size: 15, weight: .semibold, relativeTo: .subheadline)
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                Text(message)
+                    .watchLyFont(size: 14, relativeTo: .footnote)
+                    .foregroundStyle(WatchLyTheme.accentText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            WatchLyActionButton(title: "Try Again") {
+                Task { await retry() }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WatchLyTheme.surfaceCard, in: RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous))
+    }
+
+    // MARK: - Episodes
+
+    private var seasonName: String {
+        detail?.regularSeasons.first { $0.seasonNumber == season }?.name ?? "Season \(season)"
+    }
+
+    private var episodesSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                heading("Episodes")
+                Spacer()
+                seasonPicker
+            }
+
+            if isLoading || isLoadingEpisodes {
+                VStack(spacing: 12) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        ShimmerView()
+                            .frame(height: 92)
+                            .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.control))
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Loading episodes")
+            } else if let episodesError {
+                failure(episodesError) { await loadEpisodes() }
+            } else if episodes.isEmpty {
+                Text("TMDB has no episode list for \(seasonName) yet. Play starts at Episode 1.")
+                    .watchLyFont(size: 14.5, relativeTo: .body)
+                    .foregroundStyle(WatchLyTheme.textMuted)
+            } else {
+                episodeList
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var seasonPicker: some View {
+        let seasons = detail?.regularSeasons ?? []
+        if seasons.count > 1 {
+            Menu {
+                ForEach(seasons) { option in
+                    Button {
+                        season = option.seasonNumber
+                        showsAllEpisodes = false
+                        Task { await loadEpisodes() }
+                    } label: {
+                        let count = option.episodeCount.map { " (\($0) episodes)" } ?? ""
+                        if option.seasonNumber == season {
+                            Label("\(option.name)\(count)", systemImage: "checkmark")
+                        } else {
+                            Text("\(option.name)\(count)")
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 14) {
+                    Text(seasonName)
+                        .watchLyFont(size: 15, weight: .semibold, relativeTo: .subheadline)
+                        .lineLimit(1)
+                    MenuArrow()
+                        .frame(width: MenuArrow.size.width, height: MenuArrow.size.height)
+                }
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: WatchLyTheme.minTapTarget)
+                .background(WatchLyTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous)
+                        .strokeBorder(WatchLyTheme.borderInteractive, lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Season")
+            .accessibilityValue(seasonName)
+        } else if !seasons.isEmpty {
+            Text(seasonName)
+                .watchLyFont(size: 15, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(2)
+        }
+    }
+
+    private var episodeList: some View {
+        let saved = savedProgress
+        let visible = showsAllEpisodes ? episodes : Array(episodes.prefix(collapsedEpisodes))
+
+        return VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(visible.enumerated()), id: \.element.id) { index, episode in
+                    let isInProgress = saved?.season == episode.seasonNumber && saved?.episode == episode.episodeNumber
+
+                    if index > 0 { separator }
+                    EpisodeRow(
+                        episode: episode,
+                        fallbackImageURL: currentItem.cardBackdropURL,
+                        progress: isInProgress ? saved?.progress : nil,
+                        isCurrent: isInProgress || (saved == nil && index == 0),
+                        isCompact: isCompact
+                    ) {
+                        onPlay(PlaybackTarget(
+                            item: currentItem,
+                            season: episode.seasonNumber,
+                            episode: episode.episodeNumber,
+                            episodeTitle: episode.name,
+                            totalEpisodesInSeason: episodes.count
+                        ))
+                    }
+                }
+            }
+
+            if episodes.count > collapsedEpisodes {
+                expandControl(isExpanded: showsAllEpisodes, subject: "episodes") {
+                    showsAllEpisodes.toggle()
+                }
+            } else {
+                separator
+            }
+        }
+    }
+
+    private var separator: some View {
+        Rectangle()
+            .fill(WatchLyTheme.borderSubtle)
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+
+    private func expandControl(isExpanded: Bool, subject: String, toggle: @escaping () -> Void) -> some View {
+        ZStack {
+            separator
+            WatchLyCircleButton(
+                symbol: isExpanded ? "chevron.up" : "chevron.down",
+                label: isExpanded ? "Show fewer \(subject)" : "Show more \(subject)",
+                size: 42
+            ) {
+                animate(toggle)
+            }
+            .background(WatchLyTheme.surface, in: Circle())
+        }
+    }
+
+    // MARK: - More Like This
+
+    private func relatedSection(_ related: [MediaItem], proxy: ScrollViewProxy) -> some View {
+        let columns = isCompact ? 2 : 3
+        let gap: CGFloat = isCompact ? 8 : 16
+        let cardWidth = ((innerWidth - gap * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down)
+        let visible = Array(related.prefix(showsAllRelated ? collapsedRelated * 2 : collapsedRelated))
+
+        return VStack(alignment: .leading, spacing: 14) {
+            heading("More Like This")
+
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.fixed(cardWidth), spacing: gap, alignment: .top), count: columns),
+                alignment: .leading,
+                spacing: gap
+            ) {
+                ForEach(visible, id: \.key) { item in
+                    RelatedCard(item: item, width: cardWidth, showsOverview: !isCompact, tmdb: context.tmdb, store: store) {
+                        select(item, proxy: proxy)
+                    }
+                }
+            }
+
+            if related.count > collapsedRelated {
+                expandControl(isExpanded: showsAllRelated, subject: "related titles") {
+                    showsAllRelated.toggle()
+                }
+            }
+        }
+    }
+
+    // MARK: - Trailers
+
+    private func trailersSection(_ trailers: [MediaVideo]) -> some View {
+        let gap: CGFloat = isCompact ? 8 : 16
+        let cardWidth = isCompact ? 240 : ((innerWidth - gap * 2) / 3).rounded(.down)
+
+        return VStack(alignment: .leading, spacing: 14) {
+            heading("Trailers and Clips")
+                .padding(.horizontal, inset)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: gap) {
+                    ForEach(trailers.prefix(3)) { video in
+                        if let url = video.youtubeURL {
+                            TrailerCard(video: video, width: cardWidth) { openURL(url) }
+                        }
+                    }
+                }
+            }
+            .contentMargins(.horizontal, inset, for: .scrollContent)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+    }
+
+    // MARK: - About
+
+    private var about: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("About \(Text(currentItem.displayTitle).bold())")
+                .watchLyFont(size: context.metrics.headingSize, relativeTo: .title3)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, inset)
 
             if let cast = detail?.credits?.cast, !cast.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 12) {
+                    LazyHStack(alignment: .top, spacing: 10) {
                         ForEach(cast.prefix(12)) { person in
-                            VStack(spacing: 6) {
-                                CachedImage(url: person.profileURL, contentMode: .fill) {
-                                    ZStack {
-                                        cardSurface
-                                        Image(systemName: "person.fill")
-                                            .font(.system(size: 18))
-                                            .foregroundStyle(.white.opacity(0.32))
-                                    }
-                                }
-                                .frame(width: isPhone ? 54 : 60, height: isPhone ? 54 : 60)
-                                .clipShape(Circle())
-                                .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
-
-                                Text(person.name)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.88))
-                                    .lineLimit(1)
-                            }
-                            .frame(width: isPhone ? 70 : 78)
+                            CastPortrait(person: person)
                         }
                     }
                 }
-                .padding(.vertical, 2)
+                .contentMargins(.horizontal, inset - 8, for: .scrollContent)
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                if let creator = detail?.directorOrCreator {
-                    netflixMetaLine(label: currentItem.isTV ? "Creators" : "Director", value: creator)
+                if let names = detail?.directorOrCreator {
+                    fact(currentItem.isTV ? "Creators" : "Director", names)
                 }
                 if let cast = detail?.credits?.cast, !cast.isEmpty {
-                    netflixMetaLine(label: "Cast", value: cast.prefix(12).map(\.name).joined(separator: ", "))
+                    fact("Cast", cast.prefix(12).map(\.name).joined(separator: ", "))
+                }
+                if let writers = detail?.writers {
+                    fact("Writers", writers)
                 }
                 if let genres = detail?.genres, !genres.isEmpty {
-                    netflixMetaLine(label: "Genres", value: genres.map(\.name).joined(separator: ", "))
+                    fact("Genres", genres.map(\.name).joined(separator: ", "))
+                }
+                if let age = detail?.certification {
+                    fact("Age rating", age)
                 }
                 if let language = detail?.formattedLanguage {
-                    netflixMetaLine(label: "Original Language", value: language)
+                    fact("Original language", language)
+                }
+                if let status = detail?.status, !status.isEmpty {
+                    fact("Status", status)
+                }
+                if let tagline = detail?.tagline, !tagline.isEmpty {
+                    fact("Tagline", tagline)
                 }
                 if let rating = currentItem.formattedRating {
-                    netflixMetaLine(label: "TMDB Rating", value: "\(rating) / 10")
+                    fact("TMDB rating", "\(rating) out of 10")
                 }
             }
+            .padding(.horizontal, inset)
         }
     }
 
-    // MARK: - Iconic Netflix "— ( ⌄ ) —" Expand Divider
+    // MARK: - Actions
 
-    private func netflixExpandDivider(expanded: Bool, action: @escaping () -> Void) -> some View {
-        ZStack {
-            Rectangle()
-                .fill(dividerColor)
-                .frame(height: 1.5)
-
-            Button(action: action) {
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Color(white: 0.16), in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.55), lineWidth: 1.5))
-            }
-            .buttonStyle(CinemaCardButtonStyle())
-            .hoverEffect(.lift)
+    private func animate(_ change: @escaping () -> Void) {
+        if reduceMotion {
+            change()
+        } else {
+            withAnimation(.easeOut(duration: 0.2), change)
         }
-        .padding(.top, 10)
     }
 
-    // MARK: - Networking
+    private func scroll(to id: String, proxy: ScrollViewProxy) {
+        animate { proxy.scrollTo(id, anchor: .top) }
+    }
 
-    private func loadFullDetail() async {
-        loadingDetail = true
-        detail = nil
+    private func select(_ item: MediaItem, proxy: ScrollViewProxy) {
+        proxy.scrollTo("detail-top", anchor: .top)
+        showsAllEpisodes = false
+        showsAllRelated = false
+        currentItem = item
+    }
+
+    // MARK: - Loading
+
+    private func load() async {
+        let item = currentItem
+        detail = context.tmdb.cachedDetails(for: item)
+        detailError = nil
         episodes = []
+        episodesError = nil
 
         do {
-            let fetched = try await tmdb.details(for: currentItem)
+            let fetched = try await context.tmdb.details(for: item)
+            guard !Task.isCancelled else { return }
             detail = fetched
-            loadingDetail = false
-
-            if currentItem.isTV {
-                let defaultSeason = savedProgress?.season ?? fetched.regularSeasons.first?.seasonNumber ?? 1
-                selectedSeasonNumber = defaultSeason
-                await loadEpisodes(season: defaultSeason)
+            if item.isTV {
+                season = savedProgress?.season ?? fetched.regularSeasons.first?.seasonNumber ?? 1
+                await loadEpisodes()
             }
         } catch {
-            loadingDetail = false
+            guard !Task.isCancelled else { return }
+            detailError = error.localizedDescription
         }
     }
 
-    private func loadEpisodes(season: Int) async {
-        loadingEpisodes = true
-        defer { loadingEpisodes = false }
+    private func loadEpisodes() async {
+        let requested = (item: currentItem, season: season)
+        isLoadingEpisodes = true
+        episodesError = nil
+
+        let result: Result<[TVEpisode], Error>
         do {
-            let seasonData = try await tmdb.seasonDetail(tvId: currentItem.id, seasonNumber: season)
-            episodes = seasonData.episodes
+            result = .success(try await context.tmdb.seasonDetail(tvId: requested.item.id, seasonNumber: requested.season).episodes)
         } catch {
+            result = .failure(error)
+        }
+
+        // Another season or title may have been picked while this one was loading
+        guard requested.item == currentItem, requested.season == season else { return }
+        isLoadingEpisodes = false
+        switch result {
+        case .success(let loaded):
+            episodes = loaded
+        case .failure(let error):
             episodes = []
+            episodesError = error.localizedDescription
         }
     }
 }
 
-#if DEBUG
-#Preview("Netflix Detail Modal", traits: .landscapeLeft) {
-    WatchLyDetailView(
-        item: MediaItem(
-            id: 33238,
-            title: nil,
-            name: "Running Man",
-            overview: "These days, as variety shows are gradually disappearing, this is one of Korea's representative variety shows that has been responsible for Sunday evenings for over 10 years.",
-            posterPath: nil,
-            backdropPath: nil,
-            voteAverage: 8.1,
-            releaseDate: nil,
-            firstAirDate: "2010-07-11",
-            mediaType: "tv",
-            genreIds: [35],
-            originalLanguage: "ko",
-            popularity: 920
-        ),
-        tmdb: TMDBService(),
-        store: WatchLyStore(),
-        onPlay: { _ in },
-        onClose: {}
-    )
-    .preferredColorScheme(.dark)
+// MARK: - Labelled Icon Button
+
+private struct LabelledIconButton: View {
+    let symbol: String
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 21, weight: .semibold))
+                    .frame(height: 24)
+                Text(title)
+                    .watchLyFont(size: 12.5, weight: .medium, relativeTo: .caption)
+                    .foregroundStyle(WatchLyTheme.textSecondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(WatchLyTheme.textPrimary)
+            .frame(minWidth: 60, minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle())
+    }
 }
-#endif
+
+// MARK: - Episode Row
+
+private struct EpisodeRow: View {
+    let episode: TVEpisode
+    let fallbackImageURL: URL?
+    let progress: Double?
+    let isCurrent: Bool
+    let isCompact: Bool
+    let onPlay: () -> Void
+
+    var body: some View {
+        Button(action: onPlay) {
+            Group {
+                if isCompact { stackedRow } else { wideRow }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isCurrent ? WatchLyTheme.surfaceSelected : Color.clear,
+                in: RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle())
+        .accessibilityLabel(spokenLabel)
+    }
+
+    private var stackedRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                thumbnail(CGSize(width: 124, height: 70))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(episode.episodeNumber). \(episode.name)")
+                        .watchLyFont(size: 15, weight: .semibold, relativeTo: .headline)
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    if let runtime = episode.formattedRuntime {
+                        Text(runtime)
+                            .watchLyFont(size: 13.5, relativeTo: .footnote)
+                            .monospacedDigit()
+                            .foregroundStyle(WatchLyTheme.textSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            overview
+        }
+        .padding(.vertical, 14)
+        .padding(.horizontal, isCurrent ? 10 : 0)
+    }
+
+    private var wideRow: some View {
+        HStack(spacing: 0) {
+            Text("\(episode.episodeNumber)")
+                .watchLyFont(size: 21, relativeTo: .title3)
+                .monospacedDigit()
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .frame(width: 58)
+
+            thumbnail(CGSize(width: 137, height: 77))
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(episode.name)
+                        .watchLyFont(size: 15, weight: .bold, relativeTo: .headline)
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if let runtime = episode.formattedRuntime {
+                        Text(runtime)
+                            .watchLyFont(size: 14, relativeTo: .subheadline)
+                            .monospacedDigit()
+                            .foregroundStyle(WatchLyTheme.textSecondary)
+                    }
+                }
+                overview
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 16)
+        }
+        .padding(.vertical, 16)
+        .frame(minHeight: 111)
+    }
+
+    @ViewBuilder
+    private var overview: some View {
+        if let overview = episode.overview, !overview.isEmpty {
+            Text(overview)
+                .watchLyFont(size: 13.5, relativeTo: .footnote)
+                .lineSpacing(2)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+        }
+    }
+
+    private func thumbnail(_ size: CGSize) -> some View {
+        WatchLyTheme.surfaceElevated
+            .overlay {
+                CachedImage(
+                    url: episode.stillURL ?? fallbackImageURL,
+                    contentMode: .fill,
+                    placeholder: { WatchLyTheme.surfaceElevated },
+                    failure: { WatchLyTheme.surfaceElevated }
+                )
+            }
+            .overlay { PlayDisc(size: 32) }
+            .overlay(alignment: .bottom) {
+                if let progress { WatchedBar(progress: progress) }
+            }
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous))
+    }
+
+    private var spokenLabel: String {
+        [
+            progress == nil ? "Play episode \(episode.episodeNumber)" : "Resume episode \(episode.episodeNumber)",
+            episode.name,
+            episode.formattedRuntime
+        ]
+        .compactMap { $0 }
+        .joined(separator: ", ")
+    }
+}
+
+private struct PlayDisc: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "play.fill")
+            .font(.system(size: size * 0.36, weight: .bold))
+            .foregroundStyle(WatchLyTheme.textPrimary)
+            .offset(x: size * 0.03)
+            .frame(width: size, height: size)
+            .background(.black.opacity(0.6), in: Circle())
+            .overlay(Circle().strokeBorder(WatchLyTheme.textPrimary, lineWidth: 1.5))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Related and Trailer Cards
+
+private struct RelatedCard: View {
+    let item: MediaItem
+    let width: CGFloat
+    let showsOverview: Bool
+    let tmdb: TMDBService
+    @ObservedObject var store: WatchLyStore
+    let onSelect: () -> Void
+
+    var body: some View {
+        let imageHeight = (width * 9 / 16).rounded()
+        let isSaved = store.isSaved(item)
+        let shape = RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous)
+
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 0) {
+                CardArtwork(item: item, tmdb: tmdb, size: CGSize(width: width, height: imageHeight))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 7) {
+                        Text(item.isTV ? "Series" : "Movie")
+                        if !item.year.isEmpty { Text(item.year) }
+                    }
+                    .watchLyFont(size: 13.5, relativeTo: .footnote)
+                    .foregroundStyle(WatchLyTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(minHeight: WatchLyTheme.minTapTarget)
+                    // Keeps the facts clear of the button that sits over the corner of the card
+                    .padding(.trailing, WatchLyTheme.minTapTarget)
+
+                    if showsOverview {
+                        // reservesSpace ignores line spacing, so a hidden six-line text sets the shared height
+                        ZStack(alignment: .topLeading) {
+                            Text(String(repeating: "\n", count: 5)).hidden()
+                            Text(item.overview ?? "").lineLimit(6)
+                        }
+                        .watchLyFont(size: 13, relativeTo: .footnote)
+                        .lineSpacing(3)
+                        .foregroundStyle(WatchLyTheme.textSecondary)
+                        .multilineTextAlignment(.leading)
+                        .padding(.bottom, 14)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+            }
+            .frame(width: width, alignment: .leading)
+            .background(WatchLyTheme.surfaceCard)
+            .clipShape(shape)
+            .contentShape(shape)
+        }
+        .buttonStyle(WatchLyControlStyle())
+        .accessibilityLabel(
+            ["More info about \(item.displayTitle)", item.kind, item.year.isEmpty ? nil : item.year]
+                .compactMap { $0 }
+                .joined(separator: ", ")
+        )
+        .overlay(alignment: .topTrailing) {
+            WatchLyCircleButton(
+                symbol: isSaved ? "checkmark" : "plus",
+                label: isSaved ? "Remove \(item.displayTitle) from My List" : "Add \(item.displayTitle) to My List",
+                size: 34
+            ) {
+                store.toggleSaved(item)
+            }
+            .padding(.top, imageHeight + 4)
+            .padding(.trailing, 4)
+        }
+    }
+}
+
+private struct TrailerCard: View {
+    let video: MediaVideo
+    let width: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 9) {
+                WatchLyTheme.surfaceElevated
+                    .overlay {
+                        CachedImage(
+                            url: video.thumbnailURL,
+                            contentMode: .fill,
+                            placeholder: { WatchLyTheme.surfaceElevated },
+                            failure: { WatchLyTheme.surfaceElevated }
+                        )
+                    }
+                    .overlay { PlayDisc(size: 44) }
+                    .frame(width: width, height: (width * 9 / 16).rounded())
+                    .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous))
+
+                Text(video.name)
+                    .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(width: width, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle())
+        .accessibilityLabel("Watch on YouTube: \(video.name)")
+    }
+}
+
+private struct CastPortrait: View {
+    let person: CastMember
+
+    var body: some View {
+        VStack(spacing: 7) {
+            WatchLyTheme.surfaceCard
+                .overlay {
+                    CachedImage(
+                        url: person.profileURL,
+                        contentMode: .fill,
+                        placeholder: { initials },
+                        failure: { initials }
+                    )
+                }
+                .frame(width: 64, height: 64)
+                .clipShape(Circle())
+
+            Text(person.name)
+                .font(.system(size: 12.5))
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+        }
+        .frame(width: 82)
+        // The cast line below reads the same names out as one sentence
+        .accessibilityHidden(true)
+    }
+
+    private var initials: some View {
+        Text(person.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined())
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(WatchLyTheme.textSecondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(WatchLyTheme.surfaceCard)
+    }
+}

@@ -1,159 +1,240 @@
 import SwiftUI
 
-// MARK: - Branded WatchLy First-Launch Onboarding (macOS Native)
+private let tmdbTokenPage = URL(string: "https://www.themoviedb.org/settings/api")!
+
+// MARK: - Form Pieces
+
+/// A labelled single-line field. The label stays visible, so the prompt only has to show the format.
+private struct FormField: View {
+    let label: String
+    let prompt: String
+    @Binding var text: String
+    var isSecure = false
+    var onSubmit: () -> Void = {}
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous)
+
+        VStack(alignment: .leading, spacing: 7) {
+            Text(label)
+                .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .accessibilityHidden(true)
+
+            Group {
+                if isSecure {
+                    SecureField(label, text: $text, prompt: promptText)
+                } else {
+                    TextField(label, text: $text, prompt: promptText)
+                }
+            }
+            .textFieldStyle(.plain)
+            .autocorrectionDisabled()
+            .focused($isFocused)
+            .watchLyFont(size: 15, relativeTo: .body)
+            .foregroundStyle(WatchLyTheme.textPrimary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(WatchLyTheme.surfaceElevated, in: shape)
+            .overlay(
+                shape.strokeBorder(
+                    isFocused ? WatchLyTheme.focusRing : WatchLyTheme.borderInteractive,
+                    lineWidth: isFocused ? 2 : 1
+                )
+            )
+            .contentShape(Rectangle())
+            .onTapGesture { isFocused = true }
+            .onSubmit(onSubmit)
+            .accessibilityLabel(label)
+        }
+    }
+
+    // Verbatim, because a localized string turns an email address or a URL into a blue link
+    private var promptText: Text {
+        Text(verbatim: prompt).foregroundStyle(WatchLyTheme.textMuted)
+    }
+}
+
+private struct FormNotice: View {
+    let text: String
+    let isError: Bool
+
+    var body: some View {
+        let color = isError ? WatchLyTheme.accentText : WatchLyTheme.statusSuccess
+
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .accessibilityHidden(true)
+            Text(verbatim: text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .watchLyFont(size: 14, weight: .medium, relativeTo: .footnote)
+        .foregroundStyle(color)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct FormNote: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .watchLyFont(size: 13, relativeTo: .footnote)
+            .lineSpacing(2)
+            .foregroundStyle(WatchLyTheme.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct TokenPageLink: View {
+    var body: some View {
+        Link(destination: tmdbTokenPage) {
+            Text("Get a free TMDB token")
+                .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                .underline()
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle())
+        .accessibilityHint("Opens themoviedb.org in your browser")
+    }
+}
+
+// MARK: - Onboarding
+
+private enum OnboardingTab: String, CaseIterable, Identifiable {
+    case email = "Sign In with Email"
+    case token = "TMDB Token Only"
+    var id: String { rawValue }
+}
 
 struct WatchLyOnboardingView: View {
     @ObservedObject var tmdb: TMDBService
+    @ObservedObject var store: WatchLyStore
+    @ObservedObject var cloudSync: WatchLyCloudSyncService
     let onConnected: () -> Void
 
+    @State private var selectedTab: OnboardingTab = .email
     @State private var tokenDraft = ""
     @State private var validating = false
     @State private var errorMessage: String?
 
+    private var canSubmitToken: Bool {
+        !tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !validating
+    }
+
     var body: some View {
         GeometryReader { geo in
-            ZStack {
-                WatchLyTheme.canvas.ignoresSafeArea()
+            let sidePadding = WatchLyGridMetrics(width: geo.size.width).sidePadding
 
-                // Ambient Cinema Glow constrained strictly inside viewport
-                ZStack {
-                    Circle()
-                        .fill(Color(red: 0.56, green: 0.22, blue: 0.90).opacity(0.22))
-                        .frame(width: 520, height: 520)
-                        .blur(radius: 130)
-                        .offset(x: -geo.size.width * 0.26, y: -geo.size.height * 0.24)
+            VStack(spacing: 0) {
+                // Same place as the lockup in the main navigation, so it does not move after connecting
+                WatchLyBrandLockup(iconSize: 26, fontSize: 15.5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, sidePadding)
+                    .frame(height: WatchLyTheme.navHeight)
 
-                    Circle()
-                        .fill(WatchLyTheme.netflixRed.opacity(0.18))
-                        .frame(width: 480, height: 480)
-                        .blur(radius: 130)
-                        .offset(x: geo.size.width * 0.26, y: geo.size.height * 0.26)
-                }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .clipped()
-                .allowsHitTesting(false)
-                .ignoresSafeArea()
-
-                // Invisible top window drag area
-                VStack {
-                    WatchLyWindowDragSurface()
-                        .frame(height: 52)
-                    Spacer()
-                }
-                .ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 34) {
-                        Spacer(minLength: max(36, geo.size.height * 0.10))
-
-                        // WatchLy Hero Logo + Tagline
-                        VStack(spacing: 18) {
-                            WatchLyBrandLockup(iconSize: 84, fontSize: 42, showWordmark: true, showGlow: true)
-
-                            Text("Unlimited cinema, crafted for Mac.")
-                                .font(.system(size: min(geo.size.width * 0.036, 36), weight: .bold, design: .default))
-                                .tracking(-0.7)
-                                .multilineTextAlignment(.center)
-                                .foregroundStyle(.white)
-
-                            Text("Connect your free TMDB Read Access Token to unlock trending movies, series, Indonesian cinema, episodes, and instant streaming.")
-                                .font(.system(size: 15.5))
-                                .foregroundStyle(WatchLyTheme.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .lineSpacing(5)
-                                .frame(maxWidth: 560)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 30) {
+                        introduction
+                        methodPicker
+                        if selectedTab == .email && !cloudSync.isSignedIn {
+                            emailForm
+                        } else {
+                            tokenForm
                         }
-
-                        // Frosted Netflix-Style Auth Card
-                        VStack(alignment: .leading, spacing: 18) {
-                            Text("TMDB API READ ACCESS TOKEN")
-                                .font(.system(size: 11.5, weight: .heavy))
-                                .tracking(1.6)
-                                .foregroundStyle(.white.opacity(0.66))
-
-                            SecureField("Paste your TMDB Read Access Token (v4)", text: $tokenDraft)
-                                .textFieldStyle(.plain)
-                                .autocorrectionDisabled()
-                                .font(.system(size: 15))
-                                .foregroundStyle(.white)
-                                .padding(16)
-                                .background(WatchLyTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(.white.opacity(0.14), lineWidth: 1)
-                                )
-                                .onSubmit {
-                                    if !tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !validating {
-                                        Task { await connect() }
-                                    }
-                                }
-
-                            if let errorMessage {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .foregroundStyle(WatchLyTheme.netflixRed)
-                                    Text(errorMessage)
-                                        .font(.system(size: 13.5, weight: .medium))
-                                        .foregroundStyle(WatchLyTheme.netflixRed)
-                                }
-                            }
-
-                            Button {
-                                Task { await connect() }
-                            } label: {
-                                HStack(spacing: 10) {
-                                    if validating {
-                                        ProgressView().tint(.white).controlSize(.small)
-                                    }
-                                    Text(validating ? "Connecting to TMDB..." : "Start Watching on WatchLy")
-                                        .font(.system(size: 16, weight: .bold))
-                                    if !validating {
-                                        Image(systemName: "arrow.right")
-                                            .font(.system(size: 14.5, weight: .bold))
-                                    }
-                                }
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 52)
-                                .background(WatchLyTheme.netflixRed, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .opacity(tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
-                            }
-                            .buttonStyle(CinemaCardButtonStyle())
-                            .watchLyHoverLift(scale: 1.015)
-                            .disabled(tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || validating)
-
-                            HStack {
-                                Link(destination: URL(string: "https://www.themoviedb.org/settings/api")!) {
-                                    HStack(spacing: 6) {
-                                        Text("Get free TMDB token")
-                                        Image(systemName: "arrow.up.right")
-                                            .font(.system(size: 11, weight: .bold))
-                                    }
-                                    .font(.system(size: 13.5, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.84))
-                                }
-                                Spacer()
-                                Text("Stored securely on this Mac")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(WatchLyTheme.textMuted)
-                            }
-                            .padding(.top, 2)
-                        }
-                        .padding(28)
-                        .frame(maxWidth: 560)
-                        .background(WatchLyTheme.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .stroke(.white.opacity(0.12), lineWidth: 1)
-                        )
-                        .shadow(color: .black.opacity(0.55), radius: 30, y: 12)
-
-                        Spacer(minLength: 40)
                     }
-                    .padding(.horizontal, 36)
-                    .frame(width: geo.size.width)
-                    .frame(minHeight: geo.size.height)
+                    .frame(maxWidth: 460, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, sidePadding)
+                    .padding(.top, max(20, geo.size.height * 0.07))
+                    .padding(.bottom, 56)
                 }
+            }
+        }
+        .background(WatchLyTheme.canvas)
+        .onAppear {
+            if cloudSync.isSignedIn { selectedTab = .token }
+        }
+    }
+
+    private var introduction: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Movies and series, ready to play.")
+                .watchLyFont(size: 38, weight: .bold, relativeTo: .largeTitle)
+                .tracking(-0.8)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+
+            Text("Sign in with your WatchLy email to sync Continue Watching and your TMDB token across devices, or connect with a TMDB token only.")
+                .watchLyFont(size: 16, relativeTo: .body)
+                .lineSpacing(4)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var methodPicker: some View {
+        HStack(spacing: 8) {
+            ForEach(OnboardingTab.allCases) { tab in
+                WatchLyFilterCapsule(title: tab.rawValue, isSelected: selectedTab == tab) {
+                    selectedTab = tab
+                }
+            }
+        }
+    }
+
+    private var emailForm: some View {
+        EmailAuthForm(tmdb: tmdb, store: store, cloudSync: cloudSync) {
+            if tmdb.token.isEmpty {
+                selectedTab = .token
+            } else {
+                onConnected()
+            }
+        }
+    }
+
+    private var tokenForm: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if let email = cloudSync.signedInEmail {
+                FormNotice(
+                    text: "Signed in as \(email). Paste your TMDB Read Access Token once to link it to your account across devices.",
+                    isError: false
+                )
+            }
+
+            FormField(
+                label: "TMDB Read Access Token",
+                prompt: "Paste your token (v4)",
+                text: $tokenDraft,
+                isSecure: true
+            ) {
+                if canSubmitToken { Task { await connect() } }
+            }
+
+            if let errorMessage {
+                FormNotice(text: errorMessage, isError: true)
+            }
+
+            WatchLyActionButton(
+                title: validating ? "Connecting to TMDB..." : (cloudSync.isSignedIn ? "Link Token & Continue" : "Connect TMDB"),
+                isBusy: validating,
+                fillsWidth: true,
+                height: 46,
+                fontSize: 16
+            ) {
+                Task { await connect() }
+            }
+            .disabled(!canSubmitToken)
+
+            HStack {
+                TokenPageLink()
+                Spacer(minLength: 16)
+                FormNote(text: "Stored in Apple Keychain on this Mac")
             }
         }
     }
@@ -166,6 +247,9 @@ struct WatchLyOnboardingView: View {
         do {
             try await tmdb.validateToken(clean)
             tmdb.token = clean
+            if cloudSync.isSignedIn {
+                await cloudSync.pushTMDBToken(clean)
+            }
             onConnected()
         } catch {
             errorMessage = error.localizedDescription
@@ -173,11 +257,284 @@ struct WatchLyOnboardingView: View {
     }
 }
 
-// MARK: - WatchLy Settings Modal (macOS Native Sheet)
+// MARK: - Email Account
+
+private struct EmailAuthForm: View {
+    @ObservedObject var tmdb: TMDBService
+    @ObservedObject var store: WatchLyStore
+    @ObservedObject var cloudSync: WatchLyCloudSyncService
+    let onAuthenticated: () -> Void
+
+    @State private var isSignUp = false
+    @State private var email = ""
+    @State private var password = ""
+    @State private var urlDraft = ""
+    @State private var anonKeyDraft = ""
+    @State private var showServerSetup = false
+    @State private var formError: String?
+    @State private var formInfo: String?
+
+    private var canSubmit: Bool {
+        let hasCreds = !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
+        let hasServer = !urlDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            !anonKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return hasCreds && hasServer && !cloudSync.isAuthenticating
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            FormField(label: "Email", prompt: "you@example.com", text: $email)
+
+            FormField(
+                label: "Password",
+                prompt: isSignUp ? "Minimum 6 characters" : "Enter your password",
+                text: $password,
+                isSecure: true
+            ) {
+                if canSubmit { Task { await submit() } }
+            }
+
+            serverSetup
+
+            if let formError { FormNotice(text: formError, isError: true) }
+            if let formInfo { FormNotice(text: formInfo, isError: false) }
+
+            WatchLyActionButton(
+                title: cloudSync.isAuthenticating ? "Connecting..." : (isSignUp ? "Create Account" : "Sign In & Sync"),
+                isBusy: cloudSync.isAuthenticating,
+                fillsWidth: true,
+                height: 46,
+                fontSize: 16
+            ) {
+                Task { await submit() }
+            }
+            .disabled(!canSubmit)
+
+            HStack(spacing: 6) {
+                Text(isSignUp ? "Already have an account?" : "New to WatchLy?")
+                    .foregroundStyle(WatchLyTheme.textMuted)
+                Button {
+                    isSignUp.toggle()
+                    formError = nil
+                    formInfo = nil
+                } label: {
+                    Text(isSignUp ? "Sign in" : "Create an account")
+                        .fontWeight(.semibold)
+                        .underline()
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                        .frame(minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(WatchLyControlStyle())
+            }
+            .watchLyFont(size: 14, relativeTo: .subheadline)
+
+            FormNote(text: "Syncs Continue Watching, My List, Likes, and your TMDB token across Mac, iPhone, and iPad.")
+        }
+        .onAppear {
+            urlDraft = cloudSync.projectURL
+            anonKeyDraft = cloudSync.anonKey
+            showServerSetup = !cloudSync.isConfigured
+        }
+    }
+
+    private var serverSetup: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button {
+                showServerSetup.toggle()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: showServerSetup ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .frame(width: 12)
+                        .accessibilityHidden(true)
+                    Text("Supabase Server Setup")
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                    Spacer()
+                    Text(cloudSync.isConfigured ? "Configured" : "Required")
+                        .foregroundStyle(cloudSync.isConfigured ? WatchLyTheme.statusSuccess : WatchLyTheme.accentText)
+                }
+                .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(WatchLyControlStyle())
+            .accessibilityValue(showServerSetup ? "Expanded" : "Collapsed")
+
+            if showServerSetup {
+                FormField(label: "Project URL", prompt: "https://your-project.supabase.co", text: $urlDraft)
+                FormField(label: "Publishable or anon key", prompt: "Paste the key", text: $anonKeyDraft, isSecure: true)
+                FormNote(text: "Run supabase/schema.sql once in your Supabase project SQL Editor.")
+            }
+        }
+    }
+
+    private func submit() async {
+        formError = nil
+        formInfo = nil
+        cloudSync.saveServerConfig(url: urlDraft, key: anonKeyDraft)
+        do {
+            if isSignUp {
+                let outcome = try await cloudSync.signUp(email: email, password: password, tmdb: tmdb, store: store)
+                switch outcome {
+                case .signedIn:
+                    password = ""
+                    onAuthenticated()
+                case .confirmationRequired(let registeredEmail):
+                    formInfo = "Account created for \(registeredEmail). Check your email to confirm, then sign in."
+                    isSignUp = false
+                }
+            } else {
+                try await cloudSync.signIn(email: email, password: password, tmdb: tmdb, store: store)
+                password = ""
+                onAuthenticated()
+            }
+        } catch {
+            formError = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Settings Layout
+
+/// One group of settings. A hairline and space separate groups, so nothing needs a box of its own.
+private struct SettingsSection<Content: View>: View {
+    let title: String
+    var status: String? = nil
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .watchLyFont(size: 18, weight: .bold, relativeTo: .title3)
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let status {
+                    Label(status, systemImage: "checkmark.circle.fill")
+                        .watchLyFont(size: 13, weight: .semibold, relativeTo: .footnote)
+                        .foregroundStyle(WatchLyTheme.statusSuccess)
+                }
+            }
+            content()
+        }
+        .padding(.vertical, 26)
+        .overlay(alignment: .bottom) { SettingsHairline() }
+    }
+}
+
+private struct SettingsHairline: View {
+    var body: some View {
+        WatchLyTheme.borderSubtle
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct ClearRow: View {
+    let title: String
+    let detail: String
+    let spokenAction: String
+    var buttonTitle = "Clear"
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .watchLyFont(size: 15, weight: .semibold, relativeTo: .subheadline)
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                Text(detail)
+                    .watchLyFont(size: 13, relativeTo: .footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(WatchLyTheme.textMuted)
+            }
+            Spacer(minLength: 0)
+            WatchLyActionButton(title: buttonTitle, isPrimary: false, height: 34, action: action)
+                .disabled(!isEnabled)
+                .accessibilityLabel(spokenAction)
+        }
+    }
+}
+
+// MARK: - Account Section
+
+private struct AccountSection: View {
+    @ObservedObject var tmdb: TMDBService
+    @ObservedObject var store: WatchLyStore
+    @ObservedObject var cloudSync: WatchLyCloudSyncService
+    let onSyncedTokenChanged: () -> Void
+
+    @State private var confirmSignOut = false
+
+    private var syncStatusText: String {
+        if cloudSync.isSyncing {
+            return "Syncing with cloud..."
+        }
+        if let err = cloudSync.syncError {
+            return err
+        }
+        if let last = cloudSync.lastSyncedAt {
+            let formatted = RelativeDateTimeFormatter().localizedString(for: last, relativeTo: Date())
+            return "Last synced \(formatted)"
+        }
+        return "Synced across Mac, iPhone, and iPad"
+    }
+
+    var body: some View {
+        SettingsSection(title: "WatchLy Account & Sync", status: cloudSync.isSignedIn ? "Signed In" : nil) {
+            if let email = cloudSync.signedInEmail {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: email)
+                        .watchLyFont(size: 15, weight: .semibold, relativeTo: .subheadline)
+                        .foregroundStyle(WatchLyTheme.textPrimary)
+                    Text(syncStatusText)
+                        .watchLyFont(size: 13, relativeTo: .footnote)
+                        .foregroundStyle(cloudSync.syncError != nil ? WatchLyTheme.accentText : WatchLyTheme.textMuted)
+                }
+
+                HStack(spacing: 10) {
+                    WatchLyActionButton(title: cloudSync.isSyncing ? "Syncing..." : "Sync Now", isBusy: cloudSync.isSyncing) {
+                        Task { await syncNow() }
+                    }
+                    .disabled(cloudSync.isSyncing)
+
+                    WatchLyActionButton(title: "Sign Out", isPrimary: false) {
+                        confirmSignOut = true
+                    }
+                }
+            } else {
+                EmailAuthForm(tmdb: tmdb, store: store, cloudSync: cloudSync, onAuthenticated: onSyncedTokenChanged)
+            }
+        }
+        .alert("Sign Out?", isPresented: $confirmSignOut) {
+            Button("Sign Out", role: .destructive) {
+                Task { await cloudSync.signOut() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("WatchLy stops syncing on this Mac. Your local library stays on this device.")
+        }
+    }
+
+    private func syncNow() async {
+        let previous = tmdb.token
+        await cloudSync.syncAll(tmdb: tmdb, store: store)
+        if tmdb.token != previous {
+            onSyncedTokenChanged()
+        }
+    }
+}
+
+// MARK: - Settings
 
 struct WatchLySettingsView: View {
     @ObservedObject var tmdb: TMDBService
     @ObservedObject var store: WatchLyStore
+    @ObservedObject var cloudSync: WatchLyCloudSyncService
     let onTokenUpdated: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -185,229 +542,192 @@ struct WatchLySettingsView: View {
     @State private var saving = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
+    @State private var confirmClearHistory = false
+    @State private var confirmClearMyList = false
+    @State private var confirmClearCache = false
+    @State private var cacheSizeLabel = "Calculating..."
+    @State private var clearingCache = false
 
     private let shortcuts: [(key: String, label: String)] = [
         ("⌘F", "Search catalog"),
-        ("⌘1 – ⌘4", "Switch Home, Series, Movies, My List"),
+        ("⌘1 to ⌘5", "Switch Home, Series, Movies, New & Popular, My List"),
         ("⌘R", "Refresh catalog"),
         ("⌘,", "Open Settings"),
         ("Esc", "Close Search, Detail, or Video Player")
     ]
 
+    private var canSave: Bool {
+        !saving && !tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Native macOS Modal Header
             HStack {
                 Text("Settings")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
+                    .watchLyFont(size: 21, weight: .bold, relativeTo: .title2)
+                    .foregroundStyle(WatchLyTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Done") { dismiss() }
-                    .font(.system(size: 13.5, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .frame(height: 32)
-                    .background(WatchLyTheme.surfaceElevated, in: Capsule())
-                    .overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 1))
-                    .buttonStyle(CinemaCardButtonStyle())
-                    .keyboardShortcut(.escape, modifiers: [])
+                WatchLyActionButton(title: "Done", isPrimary: false, height: 34) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 28)
             .padding(.vertical, 16)
-            .background(WatchLyTheme.surface.opacity(0.95))
+            .overlay(alignment: .bottom) { SettingsHairline() }
 
-            Divider().overlay(.white.opacity(0.08))
-
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 20) {
-                    // Brand Header Card
-                    HStack(spacing: 14) {
-                        WatchLyBrandLockup(
-                            iconSize: 52,
-                            fontSize: 25,
-                            showWordmark: true,
-                            showGlow: true
-                        )
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text(WatchLyTheme.editionLabel)
-                                .font(.system(size: 12.5, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.90))
-                            Text("v1.10")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(WatchLyTheme.textMuted)
-                            Text("© 2026 Febrian Aulia")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .padding(.top, 2)
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    AccountSection(tmdb: tmdb, store: store, cloudSync: cloudSync) {
+                        tokenDraft = tmdb.token
+                        onTokenUpdated()
                     }
-                    .padding(20)
-                    .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(WatchLyTheme.border, lineWidth: 1)
-                    )
-
-                    // TMDB API Section
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            Text("TMDB API Read Access Token")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(.white)
-                            Spacer()
-                            if !tmdb.token.isEmpty {
-                                Label("Connected", systemImage: "checkmark.circle.fill")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(WatchLyTheme.matchGreen)
-                            }
-                        }
-
-                        SecureField("Paste TMDB Read Access Token", text: $tokenDraft)
-                            .textFieldStyle(.plain)
-                            .autocorrectionDisabled()
-                            .font(.system(size: 14))
-                            .foregroundStyle(.white)
-                            .padding(13)
-                            .background(WatchLyTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(.white.opacity(0.12), lineWidth: 1)
-                            )
-
-                        if let statusMessage {
-                            Text(statusMessage)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(statusIsError ? WatchLyTheme.netflixRed : WatchLyTheme.matchGreen)
-                        }
-
-                        HStack(spacing: 12) {
-                            Button {
-                                Task { await verifyAndSave() }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    if saving { ProgressView().tint(.white).controlSize(.small) }
-                                    Text(saving ? "Verifying..." : "Save & Connect")
-                                        .font(.system(size: 14, weight: .bold))
-                                }
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 20)
-                                .frame(height: 40)
-                                .background(WatchLyTheme.netflixRed, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            }
-                            .buttonStyle(CinemaCardButtonStyle())
-                            .disabled(saving || tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                            Spacer()
-
-                            Link("Get Token ↗", destination: URL(string: "https://www.themoviedb.org/settings/api")!)
-                                .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.78))
-                        }
-                    }
-                    .padding(20)
-                    .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(WatchLyTheme.border, lineWidth: 1)
-                    )
-
-                    // Library & History Management
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Library & Playback")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Continue Watching")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                Text("\(store.continueWatching.count) titles in history")
-                                    .font(.system(size: 12.5))
-                                    .foregroundStyle(WatchLyTheme.textMuted)
-                            }
-                            Spacer()
-                            Button("Clear") {
-                                withAnimation { store.clearContinueWatching() }
-                            }
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .padding(.horizontal, 14)
-                            .frame(height: 32)
-                            .background(WatchLyTheme.surfaceElevated, in: Capsule())
-                            .buttonStyle(.plain)
-                            .disabled(store.continueWatching.isEmpty)
-                            .opacity(store.continueWatching.isEmpty ? 0.4 : 1)
-                        }
-
-                        Divider().overlay(.white.opacity(0.08))
-
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("My List")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                Text("\(store.myList.count) saved titles")
-                                    .font(.system(size: 12.5))
-                                    .foregroundStyle(WatchLyTheme.textMuted)
-                            }
-                            Spacer()
-                            Button("Clear") {
-                                withAnimation { store.clearMyList() }
-                            }
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .padding(.horizontal, 14)
-                            .frame(height: 32)
-                            .background(WatchLyTheme.surfaceElevated, in: Capsule())
-                            .buttonStyle(.plain)
-                            .disabled(store.myList.isEmpty)
-                            .opacity(store.myList.isEmpty ? 0.4 : 1)
-                        }
-                    }
-                    .padding(20)
-                    .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(WatchLyTheme.border, lineWidth: 1)
-                    )
-
-                    // Native macOS Keyboard Shortcuts Reference
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Keyboard Shortcuts")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-
-                        ForEach(shortcuts, id: \.key) { item in
-                            HStack {
-                                Text(item.label)
-                                    .font(.system(size: 13.5))
-                                    .foregroundStyle(WatchLyTheme.textSecondary)
-                                Spacer()
-                                Text(item.key)
-                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(.white.opacity(0.88))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4)
-                                    .background(WatchLyTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            }
-                        }
-                    }
-                    .padding(20)
-                    .background(WatchLyTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(WatchLyTheme.border, lineWidth: 1)
-                    )
+                    tokenSection
+                    librarySection
+                    shortcutsSection
+                    editionFooter
                 }
-                .padding(24)
+                .padding(.horizontal, 28)
             }
         }
-        .frame(width: 580, height: 660)
-        .background(WatchLyTheme.canvas)
+        .frame(minWidth: 520, idealWidth: 560, maxWidth: 620, minHeight: 480, idealHeight: 600, maxHeight: 640)
+        .background(WatchLyTheme.surface)
         .preferredColorScheme(.dark)
         .onAppear { tokenDraft = tmdb.token }
+        .task {
+            cacheSizeLabel = await WatchLyStorageManager.formattedDiskCacheSize()
+        }
+        .alert("Clear Cached Data?", isPresented: $confirmClearCache) {
+            Button("Clear Cache", role: .destructive) {
+                Task {
+                    clearingCache = true
+                    await WatchLyStorageManager.clearAllCaches()
+                    cacheSizeLabel = await WatchLyStorageManager.formattedDiskCacheSize()
+                    clearingCache = false
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Clears cached posters and temporary web player data. Your TMDB token, Continue Watching, and My List stay intact.")
+        }
+        .alert("Clear Continue Watching?", isPresented: $confirmClearHistory) {
+            Button("Clear History", role: .destructive) {
+                withAnimation { store.clearContinueWatching() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes \(titleCount(store.continueWatching.count)) from your watch history.")
+        }
+        .alert("Clear My List?", isPresented: $confirmClearMyList) {
+            Button("Clear My List", role: .destructive) {
+                withAnimation { store.clearMyList() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes \(titleCount(store.myList.count)) from My List.")
+        }
+    }
+
+    private func titleCount(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "title" : "titles")"
+    }
+
+    private var tokenSection: some View {
+        SettingsSection(title: "TMDB Connection", status: tmdb.token.isEmpty ? nil : "Connected") {
+            FormField(
+                label: "TMDB Read Access Token",
+                prompt: "Paste your token (v4)",
+                text: $tokenDraft,
+                isSecure: true
+            ) {
+                if canSave { Task { await verifyAndSave() } }
+            }
+
+            if !tmdb.token.isEmpty {
+                FormNote(text: tmdb.isStoredInKeychain ? "Saved in Apple Keychain on this Mac." : "Saved locally on this Mac.")
+            }
+            if let statusMessage {
+                FormNotice(text: statusMessage, isError: statusIsError)
+            }
+
+            HStack {
+                WatchLyActionButton(title: saving ? "Verifying..." : "Save & Connect", isBusy: saving, height: 40) {
+                    Task { await verifyAndSave() }
+                }
+                .disabled(!canSave)
+                Spacer(minLength: 16)
+                TokenPageLink()
+            }
+        }
+    }
+
+    private var librarySection: some View {
+        SettingsSection(title: "Library & Playback") {
+            ClearRow(
+                title: "Continue Watching",
+                detail: "\(titleCount(store.continueWatching.count)) in history",
+                spokenAction: "Clear Continue Watching history",
+                isEnabled: !store.continueWatching.isEmpty
+            ) {
+                confirmClearHistory = true
+            }
+            ClearRow(
+                title: "My List",
+                detail: "\(titleCount(store.myList.count)) saved",
+                spokenAction: "Clear My List",
+                isEnabled: !store.myList.isEmpty
+            ) {
+                confirmClearMyList = true
+            }
+            ClearRow(
+                title: "Cache & Storage",
+                detail: clearingCache ? "Clearing cache..." : cacheSizeLabel,
+                spokenAction: "Clear cached posters and temporary player data",
+                buttonTitle: clearingCache ? "Clearing" : "Clear",
+                isEnabled: !clearingCache
+            ) {
+                confirmClearCache = true
+            }
+        }
+    }
+
+    private var shortcutsSection: some View {
+        SettingsSection(title: "Keyboard Shortcuts") {
+            VStack(spacing: 12) {
+                ForEach(shortcuts, id: \.key) { item in
+                    HStack(spacing: 16) {
+                        Text(item.label)
+                            .watchLyFont(size: 14, relativeTo: .subheadline)
+                            .foregroundStyle(WatchLyTheme.textSecondary)
+                        Spacer(minLength: 0)
+                        Text(item.key)
+                            .watchLyFont(size: 13, weight: .semibold, relativeTo: .caption)
+                            .foregroundStyle(WatchLyTheme.textPrimary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                WatchLyTheme.surfaceSelected,
+                                in: RoundedRectangle(cornerRadius: WatchLyRadius.control, style: .continuous)
+                            )
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private var editionFooter: some View {
+        HStack {
+            WatchLyBrandLockup(iconSize: 34, fontSize: 17)
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                Text("\(WatchLyTheme.editionLabel), version 1.20")
+                    .foregroundStyle(WatchLyTheme.textSecondary)
+                Text("© 2026 Febrian Aulia")
+                    .foregroundStyle(WatchLyTheme.textMuted)
+            }
+            .watchLyFont(size: 13, relativeTo: .footnote)
+        }
+        .padding(.vertical, 26)
     }
 
     private func verifyAndSave() async {
@@ -418,8 +738,11 @@ struct WatchLySettingsView: View {
         do {
             try await tmdb.validateToken(clean)
             tmdb.token = clean
+            if cloudSync.isSignedIn {
+                await cloudSync.pushTMDBToken(clean)
+            }
             statusIsError = false
-            statusMessage = "Connected successfully!"
+            statusMessage = cloudSync.isSignedIn ? "Token saved and synced to your account." : "Token saved and verified."
             onTokenUpdated()
             try? await Task.sleep(for: .milliseconds(550))
             dismiss()
@@ -430,101 +753,145 @@ struct WatchLySettingsView: View {
     }
 }
 
-// MARK: - Studio-Grade Custom About WatchLy Window
+// MARK: - About
 
 struct WatchLyAboutView: View {
+    @ObservedObject var store: WatchLyStore
+    @ObservedObject var cloudSync: WatchLyCloudSyncService
+
+    @Environment(\.dismiss) private var dismiss
+
+    private let links: [(title: String, detail: String, url: URL)] = [
+        ("Source code", "github.com/febrianaulia/WatchLy", URL(string: "https://github.com/febrianaulia/WatchLy")!),
+        ("Report a problem", "Opens GitHub Issues", URL(string: "https://github.com/febrianaulia/WatchLy/issues")!),
+        ("The Movie Database", "themoviedb.org", URL(string: "https://www.themoviedb.org")!)
+    ]
+
     var body: some View {
-        ZStack {
-            WatchLyTheme.canvas.ignoresSafeArea()
+        VStack(spacing: 0) {
+            WatchLyBrandLockup(iconSize: 78, showWordmark: false)
+                .padding(.top, 38)
 
-            // Subtle WatchLy Iridescent Ambient Glow
-            ZStack {
-                Circle()
-                    .fill(Color(red: 0.45, green: 0.25, blue: 0.92).opacity(0.24))
-                    .frame(width: 240, height: 240)
-                    .blur(radius: 72)
-                    .offset(x: -95, y: -90)
+            WatchLyBrandLockup(fontSize: 24, showIcon: false)
+                .padding(.top, 14)
 
-                Circle()
-                    .fill(WatchLyTheme.netflixRed.opacity(0.18))
-                    .frame(width: 210, height: 210)
-                    .blur(radius: 72)
-                    .offset(x: 105, y: 80)
+            Text("WatchLy for macOS, version 1.20")
+                .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .padding(.top, 10)
+
+            Text("Native TMDB catalog and stream viewer for Mac.")
+                .watchLyFont(size: 13, relativeTo: .subheadline)
+                .foregroundStyle(WatchLyTheme.textSecondary)
+                .padding(.top, 5)
+
+            VStack(spacing: 20) {
+                library
+                facts
+                linkList
             }
-            .allowsHitTesting(false)
+            .padding(.horizontal, 32)
+            .padding(.top, 24)
+            .padding(.bottom, 16)
 
-            // Window Drag Surface at Top
-            VStack {
-                WatchLyWindowDragSurface()
-                    .frame(height: 36)
-                Spacer()
-            }
-
-            VStack(spacing: 0) {
-                Spacer().frame(height: 26)
-
-                // Glowing WatchLy App Icon + Animated Snow-Sparkle Aura & Shimmering Wordmark
-                WatchLyBrandLockup(
-                    iconSize: 82,
-                    fontSize: 28,
-                    showWordmark: false,
-                    showGlow: true,
-                    showSnowSparkles: true,
-                    showTextShimmer: false
-                )
-                .padding(.top, 4)
-
-                WatchLyBrandLockup(
-                    iconSize: 0,
-                    fontSize: 26,
-                    showIcon: false,
-                    showWordmark: true,
-                    showGlow: false,
-                    showSnowSparkles: false,
-                    showTextShimmer: true
-                )
-                .padding(.top, 16)
-
-                // Prominent Version Pill: "WatchLy for macOS version 1.10"
-                Text("WatchLy for macOS version 1.10")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 5.5)
-                    .background(WatchLyTheme.surfaceElevated.opacity(0.9), in: Capsule())
-                    .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
-                    .padding(.top, 12)
-
-                Text("A cinema streaming experience crafted for Mac.")
-                    .font(.system(size: 12.5))
+            VStack(spacing: 5) {
+                Text("Copyright © 2026 Febrian Aulia. All rights reserved.")
                     .foregroundStyle(WatchLyTheme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-                    .frame(maxWidth: 290)
-                    .padding(.top, 12)
-
-                Spacer()
-
-                Divider()
-                    .overlay(.white.opacity(0.09))
-                    .padding(.horizontal, 28)
-
-                VStack(spacing: 4) {
-                    Text("Copyright © 2026 Febrian Aulia. All rights reserved.")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.75))
-                    Text("Powered by TMDB API and VidFast · Not endorsed or certified by TMDB")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(WatchLyTheme.textMuted)
-                        .multilineTextAlignment(.center)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 18)
+                Text("Powered by TMDB API and VidFast.\nNot endorsed or certified by TMDB.")
+                    .foregroundStyle(WatchLyTheme.textMuted)
             }
+            .watchLyFont(size: 11.5, relativeTo: .footnote)
+            .multilineTextAlignment(.center)
+            .padding(20)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .top) { SettingsHairline() }
         }
-        .frame(width: 400, height: 344)
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(WatchLyTheme.canvas.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .background(AboutWindowStyler())
+        .background {
+            Button("") { dismiss() }
+                .keyboardShortcut(.escape, modifiers: [])
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var library: some View {
+        HStack(alignment: .top, spacing: 8) {
+            count(store.continueWatching.count, "In progress")
+            count(store.myList.count, "On My List")
+            count(store.likedKeys.count, "Liked")
+        }
+    }
+
+    private func count(_ value: Int, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text("\(value)")
+                .watchLyFont(size: 26, weight: .bold, relativeTo: .title)
+                .monospacedDigit()
+                .foregroundStyle(WatchLyTheme.textPrimary)
+            Text(label)
+                .watchLyFont(size: 12, relativeTo: .footnote)
+                .foregroundStyle(WatchLyTheme.textMuted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var facts: some View {
+        VStack(spacing: 0) {
+            fact("Catalog", "TMDB")
+            fact("Playback", "VidFast")
+            fact("Sync", cloudSync.isSignedIn ? "On" : "Off")
+            fact("Requires", "macOS 14 or later")
+        }
+        .overlay(alignment: .top) { SettingsHairline() }
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        HStack(spacing: 16) {
+            Text(label).foregroundStyle(WatchLyTheme.textMuted)
+            Spacer(minLength: 0)
+            Text(value).foregroundStyle(WatchLyTheme.textPrimary)
+        }
+        .watchLyFont(size: 13.5, relativeTo: .subheadline)
+        .padding(.vertical, 8)
+        .overlay(alignment: .bottom) { SettingsHairline() }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var linkList: some View {
+        VStack(spacing: 0) {
+            ForEach(links, id: \.title) { link in
+                Link(destination: link.url) {
+                    HStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(link.title)
+                                .watchLyFont(size: 13.5, weight: .semibold, relativeTo: .subheadline)
+                                .foregroundStyle(WatchLyTheme.textPrimary)
+                            Text(verbatim: link.detail)
+                                .watchLyFont(size: 12, relativeTo: .footnote)
+                                .foregroundStyle(WatchLyTheme.textMuted)
+                        }
+                        Spacer(minLength: 0)
+                        // Marks a row that leaves the app
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(WatchLyTheme.textMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 46)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(WatchLyControlStyle())
+                .accessibilityHint("Opens in your browser")
+            }
+        }
     }
 }
 
@@ -540,7 +907,7 @@ private struct AboutWindowStyler: NSViewRepresentable {
             window.standardWindowButton(.miniaturizeButton)?.isHidden = true
             window.standardWindowButton(.zoomButton)?.isHidden = true
             window.isMovableByWindowBackground = true
-            window.backgroundColor = NSColor(red: 0.043, green: 0.043, blue: 0.055, alpha: 1.0)
+            window.backgroundColor = WatchLyTheme.windowBackground
         }
         return view
     }
@@ -550,7 +917,7 @@ private struct AboutWindowStyler: NSViewRepresentable {
 
 #if DEBUG
 #Preview("WatchLy Mac Onboarding") {
-    WatchLyOnboardingView(tmdb: TMDBService(), onConnected: {})
+    WatchLyOnboardingView(tmdb: TMDBService(), store: WatchLyStore(), cloudSync: WatchLyCloudSyncService(), onConnected: {})
         .frame(width: 1180, height: 760)
         .preferredColorScheme(.dark)
 }

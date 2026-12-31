@@ -13,6 +13,8 @@ extension Notification.Name {
 final class WatchLyMacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        WatchLyStorageManager.configureURLCache()
+        WatchLyStorageManager.purgeDefaultWebKitData()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -25,13 +27,16 @@ struct WatchLymacOSApp: App {
     @NSApplicationDelegateAdaptor(WatchLyMacAppDelegate.self) private var appDelegate
     @Environment(\.openWindow) private var openWindow
 
+    // Owned here because both the main window and the About window read them
+    @StateObject private var store = WatchLyStore()
+    @StateObject private var cloudSync = WatchLyCloudSyncService()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(store: store, cloudSync: cloudSync)
                 .frame(minWidth: 980, minHeight: 640)
                 .preferredColorScheme(.dark)
         }
-        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1380, height: 860)
         .commands {
             CommandGroup(replacing: .appInfo) {
@@ -63,10 +68,15 @@ struct WatchLymacOSApp: App {
                 }
                 .keyboardShortcut("3", modifiers: .command)
 
+                Button("New & Popular") {
+                    NotificationCenter.default.post(name: .watchlySelectTab, object: "New & Popular")
+                }
+                .keyboardShortcut("4", modifiers: .command)
+
                 Button("My List") {
                     NotificationCenter.default.post(name: .watchlySelectTab, object: "My List")
                 }
-                .keyboardShortcut("4", modifiers: .command)
+                .keyboardShortcut("5", modifiers: .command)
 
                 Divider()
 
@@ -83,7 +93,7 @@ struct WatchLymacOSApp: App {
         }
 
         Window("About WatchLy", id: "about-watchly") {
-            WatchLyAboutView()
+            WatchLyAboutView(store: store, cloudSync: cloudSync)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
