@@ -79,6 +79,8 @@ try {
   await screenshot('android-player');
   if (!wide) throw new Error('The player should turn to landscape');
   await back('close the player', () => again.evaluate(`!document.querySelector('.player')`));
+  await pause(2500);
+  await screenshot('android-after-player');
   console.log('Restart, landscape player, and Back work');
 } catch (error) {
   failure = error;

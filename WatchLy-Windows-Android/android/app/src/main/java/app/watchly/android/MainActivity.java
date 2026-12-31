@@ -4,8 +4,10 @@ import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -14,6 +16,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
 
     private static final long TOUCH_REPORT_GAP = 300;
+    private static final long MARGINS_AFTER_TURN = 600;
 
     private boolean isPlaying;
     private long lastTouchReport;
@@ -60,7 +63,10 @@ public class MainActivity extends BridgeActivity {
         } else {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).show(WindowInsetsCompat.Type.systemBars());
+            View root = getWindow().getDecorView();
+            WindowCompat.getInsetsController(getWindow(), root).show(WindowInsetsCompat.Type.systemBars());
+            // The bars return while the screen is still turning, and that turn can drop the page's new margins
+            root.postDelayed(() -> ViewCompat.requestApplyInsets(root), MARGINS_AFTER_TURN);
         }
     }
 

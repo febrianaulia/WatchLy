@@ -3,5 +3,11 @@
   "appName": "WatchLy",
   "webDir": "www",
   "backgroundColor": "#141414",
-  "loggingBehavior": "none"
+  "loggingBehavior": "none",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
 }
