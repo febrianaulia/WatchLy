@@ -5,6 +5,10 @@ on:
   push:
     paths: ['WatchLy-Windows-Android/**', '.github/workflows/windows-android.yml']
 
+concurrency:
+  group: windows-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

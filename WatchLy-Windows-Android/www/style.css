@@ -181,8 +181,10 @@ main { padding-bottom: 60px; }
 /* Top 10: the numeral takes its own width, so a narrow 1 starts at the page margin */
 .ranked { display: flex; height: calc(var(--card) * .75); align-items: flex-end; border-radius: 8px; }
 .ranked:active { scale: .985; }
-.numeral { font: 700 calc(var(--card) * .75 * 1.36) / .735 var(--numeral-font); color: var(--canvas); -webkit-text-stroke: 4px var(--border); paint-order: stroke fill; }
-.filled .numeral { color: #000; -webkit-text-stroke-width: 6px; }
+.numeral { height: calc(100% - 4px); margin-inline-end: -12px; padding: 1px; }
+.numeral svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.numeral text { font: 700 100px var(--numeral-font); fill: var(--canvas); stroke: var(--border); stroke-width: 4px; vector-effect: non-scaling-stroke; paint-order: stroke; }
+.filled .numeral text { fill: #000; stroke-width: 6px; }
 .poster { position: relative; width: calc(var(--card) / 2); height: 100%; overflow: hidden; border-radius: 8px; background: var(--surface-elevated); }
 .poster img { width: 100%; height: 100%; object-fit: cover; }
 .ranked:hover .poster img { filter: brightness(1.1); }

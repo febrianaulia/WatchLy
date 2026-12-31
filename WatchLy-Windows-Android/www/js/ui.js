@@ -241,12 +241,15 @@ export function card(item, { entry, showsAiring = true } = {}) {
 
 const pen = document.createElement('canvas').getContext('2d');
 
-/// Trims the blank space fonts leave beside a digit, so a narrow 1 starts at the page margin and every poster overlaps equally.
-function numeralMargins(rank) {
+/// The digits cropped to their own outline, because every system font leaves different space around them.
+/// A narrow 1 then starts at the page margin, and all of them are exactly as tall as the poster.
+function numeral(rank) {
+  const text = String(rank);
   pen.font = `700 100px ${getComputedStyle(document.documentElement).getPropertyValue('--numeral-font')}`;
-  const size = pen.measureText(String(rank));
-  const overlap = 0.055;
-  return { marginLeft: `${size.actualBoundingBoxLeft / 100}em`, marginRight: `${(size.actualBoundingBoxRight - size.width) / 100 - overlap}em` };
+  const { actualBoundingBoxLeft: left, actualBoundingBoxRight: right, actualBoundingBoxAscent: top, actualBoundingBoxDescent: bottom } = pen.measureText(text);
+  const holder = h('span.numeral', { 'aria-hidden': 'true', style: { aspectRatio: `${(left + right) * (rank > 9 ? 0.72 : 1)} / ${top + bottom}` } });
+  holder.innerHTML = `<svg viewBox="${-left} ${-top} ${left + right} ${top + bottom}" preserveAspectRatio="none"><text>${text}</text></svg>`;
+  return holder;
 }
 
 export function topTenCard(item, rank) {
@@ -258,7 +261,7 @@ export function topTenCard(item, rank) {
     onclick: () => actions.open(item),
     oncontextmenu: (event) => { event.preventDefault(); itemMenu(item, { x: event.clientX, y: event.clientY }); },
   },
-  h('span.numeral', { 'aria-hidden': 'true', style: numeralMargins(rank) }, String(rank)),
+  numeral(rank),
   h('span.poster', {}, poster ? h('img', { src: poster, alt: '', loading: 'lazy' }) : h('span.artwork-title', {}, tmdb.titleOf(item)),
     ribbon && h('span.ribbon', { 'aria-hidden': 'true' }, ribbon)));
 }
