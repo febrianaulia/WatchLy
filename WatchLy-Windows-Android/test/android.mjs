@@ -36,6 +36,8 @@ const server = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', impo
 let failure;
 try {
   adb('install', '-r', process.argv[2]);
+  // The emulator's own launcher is slow enough to be reported as frozen, in a window over the app
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
   // Android explains full screen once, in a window that takes the first Back press
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('reverse', 'tcp:8766', 'tcp:8766');
