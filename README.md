@@ -4,14 +4,13 @@
 
 # WatchLy
 
-**A native SwiftUI movie and series app for Mac, iPad, and iPhone.**<br />
+**A movie and series app for Mac, iPad, iPhone, Windows, and Android.**<br />
 Browse the TMDB catalog, keep your place across devices, and press Play.
 
-[![Platform](https://img.shields.io/badge/Platform-macOS%2014%2B%20%7C%20iPadOS%2017%2B%20%7C%20iOS%2017%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](#three-apps-one-look)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20iPadOS%20%7C%20iOS%20%7C%20Windows%20%7C%20Android-0A84FF?style=for-the-badge)](#one-look-on-every-device)
 [![Swift](https://img.shields.io/badge/Swift-5-F05138?style=for-the-badge&logo=swift&logoColor=white)](#inside-the-code)
-[![Dependencies](https://img.shields.io/badge/Dependencies-None-30D158?style=for-the-badge)](#inside-the-code)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](./LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.2.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.2.0)
+[![Release](https://img.shields.io/badge/Release-v1.3.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.3.0)
 
 [Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Build](#build-from-source) · [Sync](#sync-between-devices) · [Troubleshooting](#troubleshooting)
 
@@ -64,6 +63,30 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
   </tr>
 </table>
 
+### Windows
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/windows/01-home.jpg" alt="WatchLy on Windows, Home with a featured title" width="100%" /><br /><sub><b>Home</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/windows/02-new-and-popular.jpg" alt="Windows New and Popular tab with both Top 10 rows" width="100%" /><br /><sub><b>New &amp; Popular</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/windows/03-rows.jpg" alt="Windows Home rows" width="100%" /><br /><sub><b>Rows</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/windows/04-title.jpg" alt="Windows title window for Avengers: Doomsday" width="100%" /><br /><sub><b>Title window</b></sub></td>
+  </tr>
+</table>
+
+### Android
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/android/01-home.jpg" alt="WatchLy on Android, Home with a portrait featured title" width="100%" /><br /><sub><b>Home</b></sub></td>
+    <td width="25%"><img src="docs/screenshots/android/02-new-and-popular.jpg" alt="Android New and Popular tab" width="100%" /><br /><sub><b>New &amp; Popular</b></sub></td>
+    <td width="25%"><img src="docs/screenshots/android/03-rows.jpg" alt="Android Home rows" width="100%" /><br /><sub><b>Rows</b></sub></td>
+    <td width="25%"><img src="docs/screenshots/android/04-title.jpg" alt="Android title page for Avengers: Doomsday" width="100%" /><br /><sub><b>Title page</b></sub></td>
+  </tr>
+</table>
+
 ---
 
 ## Features
@@ -75,42 +98,47 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 - Search movies and series by title.
 
 **Pick**
-- Cards show the film's own title artwork. Hover on the Mac, or touch and hold on iPhone and iPad, for a preview with Play, My List, and Like.
+- Cards show the film's own title artwork. Hover with a mouse for a preview with Play, My List, and Like, or touch and hold for the same actions.
 - The title window lists cast, genres, age rating, seasons and episodes, trailers on YouTube, and related titles.
 
 **Watch**
 - Continue Watching remembers the title, the episode, and how far you got.
-- The player is full screen, hides its controls after a few seconds, and offers the next episode. On iPhone it turns to landscape by itself.
+- The player is full screen, hides its controls after a few seconds, and offers the next episode. On phones it turns to landscape by itself.
 - If a stream does not load, WatchLy says so and offers a reload or another server.
 
 **On every device**
-- Reduce Motion, Dynamic Type on iPhone and iPad, and VoiceOver labels are supported.
+- Reduced motion, keyboard use, and screen reader labels are supported, with Dynamic Type on iPhone and iPad.
 - The iPhone tab bar uses Liquid Glass on iOS 26 and later, and a blurred bar on earlier versions.
 
-### Mac shortcuts
+### Keyboard shortcuts
 
-| Keys | Action |
-| :--- | :--- |
-| `⌘1` to `⌘5` | Home, Series, Movies, New & Popular, My List |
-| `⌘F` | Search |
-| `⌘R` | Reload the catalog |
-| `⌘,` | Settings |
-| `Esc` | Leave full screen, then close the player, title window, or search |
+| Mac | Windows | Action |
+| :--- | :--- | :--- |
+| `⌘1` to `⌘5` | `Ctrl+1` to `Ctrl+5` | Home, Series, Movies, New & Popular, My List |
+| `⌘F` | `Ctrl+F` | Search |
+| `⌘R` | `Ctrl+R` | Reload the catalog |
+| `⌘,` | `Ctrl+,` | Settings |
+| | `F11` | Full screen |
+| `Esc` | `Esc` | Leave full screen, then close the player, title window, or search |
 
 ---
 
 ## Install
 
-Download from [**Releases, v1.2.0**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.2.0). You also need a free TMDB token, [described below](#get-a-tmdb-token).
+Download from [**Releases, v1.3.0**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.3.0). You also need a free TMDB token, [described below](#get-a-tmdb-token).
 
 | File | For | How |
 | :--- | :--- | :--- |
 | `WatchLy-macOS.dmg` | macOS 14 or later, Apple silicon | Open it and drag WatchLy to Applications. |
 | `WatchLy-iPad.ipa` | iPadOS 17 or later | Install with Sideloadly, AltStore, or SideStore. |
 | `WatchLy-iPhone.ipa` | iOS 17 or later | Install with Sideloadly, AltStore, or SideStore. |
+| `WatchLy-Windows-Setup.exe` | Windows 10 or later, 64-bit | Run it and follow the steps. |
+| `WatchLy-Android.apk` | Android 8 or later | Open it on the phone or tablet. |
 
 - **Mac:** the app is not notarized by Apple, so macOS blocks the first launch. Open **System Settings, Privacy & Security** and choose **Open Anyway**.
 - **iPhone and iPad:** the IPA files are unsigned, and the sideloading app signs them with your Apple ID. With a free Apple ID the app has to be refreshed every 7 days.
+- **Windows:** the installer is not signed with a paid certificate, so SmartScreen may warn. Choose **More info**, then **Run anyway**.
+- **Android:** allow your browser or file manager to install unknown apps when Android asks. Install updates over the old copy to keep your library.
 
 ### Get a TMDB token
 
@@ -118,7 +146,7 @@ Download from [**Releases, v1.2.0**](https://github.com/febrianaulia/WatchLy/rel
 2. Open **Settings, API** and request a developer key.
 3. Copy the **API Read Access Token**, the long one that starts with `eyJ`, and paste it into WatchLy.
 
-The token is stored in the Apple Keychain on your device.
+The token is stored encrypted on your device: in the Apple Keychain, with your Windows account, or with the Android Keystore.
 
 ---
 
@@ -134,11 +162,11 @@ Sync is optional. Sign in with an email address and WatchLy keeps Continue Watch
 
 ## Build from source
 
-You need Xcode 26 or later and an Apple ID for signing.
-
 ```bash
 git clone https://github.com/febrianaulia/WatchLy.git
 ```
+
+**Mac, iPad, and iPhone.** You need Xcode 26 or later and an Apple ID for signing.
 
 1. Open the project for your device: `WatchLy-macOS/WatchLymacOS.xcodeproj`, `WatchLy-iPad/WatchLyiPad.xcodeproj`, or `WatchLy-iPhone/WatchLyiPhone.xcodeproj`.
 2. Under **Signing & Capabilities**, choose your team, and change the bundle identifier if Xcode asks.
@@ -146,31 +174,34 @@ git clone https://github.com/febrianaulia/WatchLy.git
 
 The projects are generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After adding or renaming a file, run `xcodegen generate` in that app's folder.
 
+**Windows and Android.** See [WatchLy-Windows-Android](./WatchLy-Windows-Android). GitHub Actions builds both and tests them on Windows and an Android emulator.
+
 ---
 
-## Three apps, one look
+## One look on every device
 
-| | [Mac](./WatchLy-macOS) | [iPad](./WatchLy-iPad) | [iPhone](./WatchLy-iPhone) |
-| :--- | :--- | :--- | :--- |
-| **Navigation** | Top bar and menu bar | Top bar, tab bar in narrow windows | Floating tab bar |
-| **Preview** | Hover | Touch and hold | Touch and hold |
-| **Title** | Window over the page | Window over the page | Full screen |
-| **Bundle ID** | `app.watchly.macos` | `app.watchly.ipad` | `app.watchly.iphone` |
+| | [Mac](./WatchLy-macOS) | [iPad](./WatchLy-iPad) | [iPhone](./WatchLy-iPhone) | [Windows](./WatchLy-Windows-Android) | [Android](./WatchLy-Windows-Android) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Built with** | SwiftUI, AppKit | SwiftUI | SwiftUI | Electron | Capacitor |
+| **Navigation** | Top bar | Top bar | Floating tab bar | Top bar | Floating tab bar on phones |
+| **Card options** | Hover, right-click | Touch and hold | Touch and hold | Hover, right-click | Touch and hold |
+| **App ID** | `app.watchly.macos` | `app.watchly.ipad` | `app.watchly.iphone` | `app.watchly.windows` | `app.watchly.android` |
 
 ## Inside the code
 
-SwiftUI with AppKit, UIKit, and WebKit. No third-party packages.
+The Apple apps use SwiftUI with AppKit, UIKit, and WebKit, and no third-party packages. Windows and Android share one app written in plain JavaScript and CSS, with a small native shell for each.
 
 ```text
 WatchLy/
-├── WatchLy-macOS/     Mac app
-├── WatchLy-iPad/      iPad app
-├── WatchLy-iPhone/    iPhone app
-├── supabase/          Database schema for sync
-└── docs/              Logo and screenshots
+├── WatchLy-macOS/             Mac app
+├── WatchLy-iPad/              iPad app
+├── WatchLy-iPhone/            iPhone app
+├── WatchLy-Windows-Android/   Windows and Android app
+├── supabase/                  Database schema for sync
+└── docs/                      Logo and screenshots
 ```
 
-Each app folder has the same files:
+Each Apple app folder has the same files:
 
 | File | What it does |
 | :--- | :--- |
