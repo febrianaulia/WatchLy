@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">WatchLy</string>
+    <string name="title_activity_main">WatchLy</string>
+    <string name="package_name">app.watchly.android</string>
+    <string name="custom_url_scheme">app.watchly.android</string>
+</resources>

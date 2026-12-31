@@ -1,0 +1,88 @@
+// Runs test/flow.js inside a running app over the Chrome DevTools protocol and saves screenshots to test/output
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+export const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const output = new URL('output/', import.meta.url);
+
+export async function connect(port) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await pause(1000);
+    const pages = await fetch(`http://127.0.0.1:${port}/json`).then((reply) => reply.json()).catch(() => []);
+    const page = pages.find((entry) => entry.type === 'page' && /^(watchly|https):/.test(entry.url));
+    if (page) return open(page.webSocketDebuggerUrl);
+  }
+  throw new Error('The app did not open a page');
+}
+
+async function open(address) {
+  const socket = new WebSocket(address);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  const waiting = new Map();
+  const errors = [];
+  let id = 0;
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
+    waiting.get(message.id)?.(message);
+  };
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    id += 1;
+    waiting.set(id, (message) => (message.error ? reject(new Error(message.error.message)) : resolve(message.result)));
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  await send('Runtime.enable');
+
+  const evaluate = async (expression) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+  const screenshot = async (name) => {
+    const { data } = await send('Page.captureScreenshot', { format: 'png' });
+    mkdirSync(output, { recursive: true });
+    writeFileSync(new URL(`${name}.png`, output), Buffer.from(data, 'base64'));
+  };
+  return { evaluate, screenshot, errors, close: () => socket.close() };
+}
+
+/// Checks the main paths, then leaves the app on Home with nothing open.
+export async function checkFlow(page, name) {
+  await page.screenshot(`${name}-start`);
+  const source = readFileSync(new URL('flow.js', import.meta.url), 'utf8').replace('export async function run', 'async function run');
+  const seen = await page.evaluate(`(async () => { ${source}\nreturn run(); })()`);
+  console.log(JSON.stringify(seen, null, 1));
+  const failed = Object.entries({
+    'saving from the featured card adds a My List row': seen.saveFromHero,
+    'a title opens as a dialog over an inert page': seen.title.label && seen.title.inert && seen.title.rel > 0,
+    'Escape closes it': seen.escapeCloses,
+    'every tab opens': ['Series', 'Movies', 'New & Popular', 'My List'].every((tab) => seen[tab][1] === tab),
+    'search finds titles': seen.search > 0,
+    'search says when nothing matches': seen.none?.startsWith('Nothing found'),
+    'a genre fills a grid': seen.genre[1] > 0,
+    'the player opens and closes': seen.player[0]?.includes('/player/movie/') && seen.closed,
+    'watched time is saved': /^\d+ of 60m$/.test(seen.watch[0]),
+    'Continue Watching can be cleared': seen.cwGone,
+    'Settings and About open and close': seen.about[1] === 2 && seen.allClosed,
+    'no script errors': page.errors.length === 0,
+  }).filter(([, passed]) => !passed).map(([check]) => check);
+  if (failed.length) throw new Error(`Failed: ${failed.join('; ')} ${page.errors.join(' | ')}`);
+  console.log('All checks passed');
+}
+
+/// Pictures for the README, with every image on screen loaded first.
+export async function tour(page, name) {
+  const loaded = `new Promise((done) => { const wait = (n) => { const open = [...document.images].some((i) => { const r = i.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width && !i.complete; }); open && n ? setTimeout(wait, 250, n - 1) : setTimeout(done, 700); }; setTimeout(wait, 900, 40); })`;
+  const click = (selector) => `document.querySelector(${JSON.stringify(selector)}).click();`;
+  const tab = (label) => `[...document.querySelectorAll('.tabs button, .tab-bar button')].find((b) => b.offsetParent && b.textContent.trim() === '${label}').click();`;
+  const shots = {
+    home: tab('Home'),
+    rows: `scrollTo(0, [...document.querySelectorAll('.rail')].find((r) => r.textContent.startsWith('Top 10 Movies')).offsetTop - 110);`,
+    popular: tab('New & Popular'),
+    title: `${tab('Home')} ${click('.hero .button.grey')}`,
+  };
+  for (const [shot, script] of Object.entries(shots)) {
+    await page.evaluate(`${script} ${loaded}`);
+    await page.screenshot(`${name}-${shot}`);
+  }
+  await page.evaluate(`window.watchlyBack()`);
+}

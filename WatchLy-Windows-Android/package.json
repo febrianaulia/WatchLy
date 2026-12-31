@@ -1,0 +1,49 @@
+{
+  "name": "watchly",
+  "productName": "WatchLy",
+  "version": "1.21.0",
+  "description": "Movie and series catalog and player for Windows and Android",
+  "author": "Febrian Aulia",
+  "license": "MIT",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test:server": "node test/server.mjs",
+    "test:desktop": "node test/desktop.mjs",
+    "build:windows": "electron-builder --win nsis --x64 --publish never",
+    "sync:android": "cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.watchly.windows",
+    "directories": {
+      "output": "dist",
+      "buildResources": "electron/resources"
+    },
+    "files": [
+      "www/**",
+      "electron/*.js",
+      "!node_modules/**"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "icon": "electron/resources/icon.png",
+      "artifactName": "WatchLy-Windows-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

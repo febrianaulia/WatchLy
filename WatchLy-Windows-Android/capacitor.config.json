@@ -1,0 +1,7 @@
+{
+  "appId": "app.watchly.android",
+  "appName": "WatchLy",
+  "webDir": "www",
+  "backgroundColor": "#141414",
+  "loggingBehavior": "none"
+}

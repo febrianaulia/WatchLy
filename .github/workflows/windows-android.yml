@@ -1,0 +1,98 @@
+name: Windows and Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['WatchLy-Windows-Android/**', '.github/workflows/windows-android.yml']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: WatchLy-Windows-Android
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: WatchLy-Windows-Android/package-lock.json
+      - run: npm ci
+      - run: npm run build:windows
+      - name: Install silently
+        shell: pwsh
+        run: |
+          Start-Process dist/WatchLy-Windows-Setup.exe -ArgumentList '/S' -Wait
+          Get-Item "$env:LOCALAPPDATA/Programs/watchly/WatchLy.exe"
+      - name: Test the installed app
+        shell: pwsh
+        run: node test/desktop.mjs "$env:LOCALAPPDATA/Programs/watchly/WatchLy.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: WatchLy-Windows-Android/test/output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: WatchLy-Windows-Android/dist/WatchLy-Windows-Setup.exe
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: WatchLy-Windows-Android/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run sync:android
+      - name: Build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          WATCHLY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/watchly.jks"
+          export WATCHLY_KEYSTORE="$RUNNER_TEMP/watchly.jks"
+          cd android && chmod +x gradlew && ./gradlew --no-daemon assembleDebug assembleRelease
+          rm "$WATCHLY_KEYSTORE"
+      - name: Check the signature
+        run: |
+          mkdir -p dist && cp android/app/build/outputs/apk/release/app-release.apk dist/WatchLy-Android.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --verbose --print-certs dist/WatchLy-Android.apk
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          working-directory: WatchLy-Windows-Android
+          script: node test/android.mjs android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screenshots
+          path: WatchLy-Windows-Android/test/output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: WatchLy-Windows-Android/dist/WatchLy-Android.apk
