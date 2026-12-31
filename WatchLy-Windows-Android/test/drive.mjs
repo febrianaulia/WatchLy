@@ -79,7 +79,20 @@ export async function checkFlow(page, name) {
 
 /// Pictures for the README, with every image on screen loaded first.
 export async function tour(page, name) {
-  const loaded = `new Promise((done) => { const wait = (n) => { const open = [...document.images].some((i) => { const r = i.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width && !i.complete; }); open && n ? setTimeout(wait, 250, n - 1) : setTimeout(done, 700); }; setTimeout(wait, 900, 40); })`;
+  // Ready means no unfinished picture on screen and the same size twice in a row, because a phone is still turning after the player
+  const loaded = `(async () => {
+    let size;
+    for (let calm = 0, tries = 0; calm < 4 && tries < 120; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const shown = [...document.querySelectorAll('img, .artwork-title.waiting')].filter((node) => {
+        const { top, bottom, left, right } = node.getBoundingClientRect();
+        return bottom > 0 && top < innerHeight && right > 0 && left < innerWidth && right > left;
+      });
+      const isReady = shown.every((node) => node.complete) && size === innerWidth;
+      size = innerWidth;
+      calm = isReady ? calm + 1 : 0;
+    }
+  })()`;
   const click = (selector) => `document.querySelector(${JSON.stringify(selector)}).click();`;
   const tab = (label) => `[...document.querySelectorAll('.tabs button, .tab-bar button')].find((b) => b.offsetParent && b.textContent.trim() === '${label}').click();`;
   const shots = {
@@ -89,7 +102,7 @@ export async function tour(page, name) {
     title: `${tab('Home')} ${click('.hero .button.grey')}`,
   };
   for (const [shot, script] of Object.entries(shots)) {
-    await page.evaluate(`${script} ${loaded}`);
+    await page.evaluate(`${script}; ${loaded}`);
     await page.screenshot(`${name}-${shot}`);
   }
   await page.evaluate(`window.watchlyBack()`);
