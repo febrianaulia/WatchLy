@@ -3,7 +3,7 @@ const desktop = window.watchlyDesktop;
 const call = (method, options = {}) => window.Capacitor.nativePromise('WatchLyNative', method, options);
 const android = !desktop && Boolean(window.Capacitor?.nativePromise);
 
-export const VERSION = '1.21';
+export const VERSION = '1.30';
 export const isAndroid = android;
 export const deviceName = isAndroid ? 'Android' : 'Windows';
 export const requirement = isAndroid ? 'Android 8 or later' : 'Windows 10 or later';

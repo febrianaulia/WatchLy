@@ -10,8 +10,8 @@ android {
         applicationId "app.watchly.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 121
-        versionName "1.21"
+        versionCode 130
+        versionName "1.30"
     }
     signingConfigs {
         release {
