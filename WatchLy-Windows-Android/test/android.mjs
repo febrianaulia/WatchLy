@@ -10,6 +10,8 @@ const server = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', impo
 let failure;
 try {
   adb('install', '-r', process.argv[2]);
+  // Android explains full screen once, in a window that takes the first Back press
+  adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('reverse', 'tcp:8766', 'tcp:8766');
   adb('shell', 'am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`, '--es', 'testAPI', 'http://127.0.0.1:8766/3');
   let id = '';
@@ -23,7 +25,7 @@ try {
   await tour(page, 'android');
 
   // The saved token must survive a restart, which proves the Keystore path works
-  const top = () => adb('shell', 'dumpsys activity activities | grep -m1 topResumedActivity');
+  const top = () => adb('shell', 'dumpsys', 'activity', 'activities').split('\n').find((line) => line.includes('topResumedActivity')) ?? '';
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await pause(1500);
   if (top().includes(PACKAGE)) throw new Error('Back on Home should leave the app');
@@ -40,10 +42,11 @@ try {
   await pause(4000);
   const wide = await again.evaluate('innerWidth > innerHeight');
   await again.screenshot('android-player');
+  const focus = adb('shell', 'dumpsys', 'window').split('\n').find((line) => line.includes('mCurrentFocus'));
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await pause(2500);
   const closed = await again.evaluate(`!document.querySelector('.player')`);
-  if (!wide || !closed) throw new Error(`Player: landscape ${wide}, closed by Back ${closed}`);
+  if (!wide || !closed) throw new Error(`Player: landscape ${wide}, closed by Back ${closed}, focus ${focus}`);
   console.log('Restart, landscape player, and Back work');
 } catch (error) {
   failure = error;
