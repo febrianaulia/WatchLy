@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { checkFlow, connect, pause, save, tour } from './drive.mjs';
 
 const PACKAGE = 'app.watchly.android';
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 30_000, maxBuffer: 32 * 1024 * 1024 }).trim();
 const line = (service, text, ...args) => adb('shell', 'dumpsys', service, ...args).split('\n').find((entry) => entry.includes(text))?.trim() ?? '';
 
 /// Presses Back once and waits for its effect. The state of the screen is part of the error, because the test runs unseen.
@@ -19,7 +19,7 @@ async function back(what, isDone) {
 }
 
 /// The whole screen, so that anything Android draws over the app is in the picture too
-const screenshot = async (name) => save(name, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 32 * 1024 * 1024 }));
+const screenshot = async (name) => save(name, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 32 * 1024 * 1024, timeout: 30_000 }));
 
 async function attach() {
   const id = adb('shell', 'pidof', PACKAGE);
@@ -70,7 +70,13 @@ try {
   console.log('Restart, landscape player, and Back work');
 } catch (error) {
   failure = error;
-  await screenshot('android-at-failure').catch(() => {});
+  await screenshot('android-at-failure').catch((reason) => console.error('No picture:', reason.message));
+  try {
+    console.error(line('window', 'mCurrentFocus'), line('activity', 'topResumedActivity', 'activities'));
+    console.error(adb('logcat', '-d', '-t', '4000').split('\n').filter((entry) => /FATAL|ANR in|AndroidRuntime|chromium.*(crash|error)|lowmemorykiller|am_kill|has died/i.test(entry)).slice(-25).join('\n'));
+  } catch (reason) {
+    console.error('The device does not answer either:', reason.message);
+  }
 }
 server.kill();
 if (failure) {

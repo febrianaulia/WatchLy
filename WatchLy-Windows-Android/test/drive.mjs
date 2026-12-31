@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 export const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const output = new URL('output/', import.meta.url);
-const ANSWER_WITHIN = 120_000;
+const ANSWER_WITHIN = 90_000;
 
 export function save(name, picture) {
   mkdirSync(output, { recursive: true });
