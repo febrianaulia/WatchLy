@@ -77,6 +77,34 @@ jobs:
         run: |
           mkdir -p dist && cp android/app/build/outputs/apk/release/app-release.apk dist/WatchLy-Android.apk
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --verbose --print-certs dist/WatchLy-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: WatchLy-Windows-Android/dist/WatchLy-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: WatchLy-Windows-Android/android/app/build/outputs/apk/debug/app-debug.apk
+
+  android-test:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 33, target: google_apis }
+          - { api: 34, target: default }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug-apk
+          path: WatchLy-Windows-Android
       - name: Allow the emulator to use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -85,8 +113,8 @@ jobs:
         timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
           cores: 4
@@ -94,13 +122,9 @@ jobs:
           heap-size: 512M
           disable-animations: true
           working-directory: WatchLy-Windows-Android
-          script: node test/android.mjs android/app/build/outputs/apk/debug/app-debug.apk
+          script: node test/android.mjs app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-screenshots
+          name: android-${{ matrix.api }}-screenshots
           path: WatchLy-Windows-Android/test/output
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-apk
-          path: WatchLy-Windows-Android/dist/WatchLy-Android.apk
