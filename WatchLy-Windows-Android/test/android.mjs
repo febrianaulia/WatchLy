@@ -5,6 +5,19 @@ import { checkFlow, connect, pause, tour } from './drive.mjs';
 
 const PACKAGE = 'app.watchly.android';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
+const line = (service, text, ...args) => adb('shell', 'dumpsys', service, ...args).split('\n').find((entry) => entry.includes(text))?.trim() ?? '';
+
+/// Presses Back once and waits for its effect. The state of the screen is part of the error, because the test runs unseen.
+async function back(what, isDone) {
+  const before = `${line('window', 'mCurrentFocus')} ${line('input_method', 'mInputShown')}`;
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await pause(500);
+    if (await isDone()) return;
+  }
+  throw new Error(`Back should ${what}. Before: ${before} After: ${line('window', 'mCurrentFocus')}`);
+}
+
 const server = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: 'inherit' });
 
 let failure;
@@ -25,10 +38,8 @@ try {
   await tour(page, 'android');
 
   // The saved token must survive a restart, which proves the Keystore path works
-  const top = () => adb('shell', 'dumpsys', 'activity', 'activities').split('\n').find((line) => line.includes('topResumedActivity')) ?? '';
-  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-  await pause(1500);
-  if (top().includes(PACKAGE)) throw new Error('Back on Home should leave the app');
+  console.log('State before Back:', await page.evaluate(`JSON.stringify([document.querySelectorAll('#layers > *').length, document.querySelector('.tab-bar [aria-current]')?.textContent, document.activeElement?.className])`));
+  await back('leave the app from Home', () => !line('activity', 'topResumedActivity', 'activities').includes(PACKAGE));
   adb('shell', 'am', 'force-stop', PACKAGE);
   page.close();
   adb('shell', 'am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`, '--es', 'testAPI', 'http://127.0.0.1:8766/3');
@@ -42,11 +53,8 @@ try {
   await pause(4000);
   const wide = await again.evaluate('innerWidth > innerHeight');
   await again.screenshot('android-player');
-  const focus = adb('shell', 'dumpsys', 'window').split('\n').find((line) => line.includes('mCurrentFocus'));
-  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-  await pause(2500);
-  const closed = await again.evaluate(`!document.querySelector('.player')`);
-  if (!wide || !closed) throw new Error(`Player: landscape ${wide}, closed by Back ${closed}, focus ${focus}`);
+  if (!wide) throw new Error('The player should turn to landscape');
+  await back('close the player', () => again.evaluate(`!document.querySelector('.player')`));
   console.log('Restart, landscape player, and Back work');
 } catch (error) {
   failure = error;
