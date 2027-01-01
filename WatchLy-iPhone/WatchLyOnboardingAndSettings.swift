@@ -716,7 +716,7 @@ struct WatchLySettingsView: View {
                 WatchLyBrandLockup(iconSize: 34, fontSize: 16)
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text("\(WatchLyTheme.editionLabel), version 1.21")
+                    Text("\(WatchLyTheme.editionLabel), version 1.23")
                         .foregroundStyle(WatchLyTheme.textSecondary)
                     Text("© 2026 Febrian Aulia")
                         .foregroundStyle(WatchLyTheme.textMuted)
@@ -732,7 +732,7 @@ struct WatchLySettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(WatchLyControlStyle())
-        .accessibilityLabel("About WatchLy, \(WatchLyTheme.editionLabel), version 1.21")
+        .accessibilityLabel("About WatchLy, \(WatchLyTheme.editionLabel), version 1.23")
     }
 
     private func verifyAndSave() async {
@@ -825,7 +825,7 @@ struct WatchLyAboutView: View {
             WatchLyBrandLockup(iconSize: 78, showWordmark: false)
             WatchLyBrandLockup(fontSize: 24, showIcon: false)
                 .padding(.top, 12)
-            Text("WatchLy for \(WatchLyTheme.deviceName), version 1.21")
+            Text("WatchLy for \(WatchLyTheme.deviceName), version 1.23")
                 .watchLyFont(size: 15, weight: .semibold, relativeTo: .subheadline)
                 .foregroundStyle(WatchLyTheme.textPrimary)
                 .padding(.top, 8)

@@ -64,12 +64,8 @@ enum WatchLyTheme {
     static let accentText = Color(hex: 0xFF6B6B)
     static let statusSuccess = Color(hex: 0x46D369)
 
-    /// The logo's ribbon colors, lightened until each one is readable as text on the navigation.
-    static let brandRibbon = LinearGradient(
-        colors: [Color(hex: 0x7FDBFF), Color(hex: 0xA79BFF), Color(hex: 0xF58CE0), Color(hex: 0xFFB07A)],
-        startPoint: .leading,
-        endPoint: .trailing
-    )
+    /// The screen color of the logo on dark surfaces, shared by the wordmark.
+    static let brandCream = Color(hex: 0xF4EFE6)
 
     static let textPrimary = Color.white
     static let textSecondary = Color(hex: 0xD2D2D2)
@@ -145,13 +141,13 @@ struct WatchLyBrandLockup: View {
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
                     .frame(width: iconSize, height: iconSize)
-                    .clipShape(RoundedRectangle(cornerRadius: iconSize * 0.22, style: .continuous))
                     .accessibilityHidden(true)
             }
 
             if showWordmark {
                 wordmark
-                    .background { wordmark.blur(radius: fontSize * 0.42).opacity(0.7) }
+                    .foregroundStyle(WatchLyTheme.brandCream)
+                    .background { wordmark.foregroundStyle(WatchLyTheme.accent).blur(radius: fontSize * 0.42) }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -159,12 +155,11 @@ struct WatchLyBrandLockup: View {
     }
 
     private var wordmark: some View {
-        Text("WATCHLY")
-            .font(.system(size: min(scaledWordmarkSize, fontSize * 1.45), weight: .heavy, design: .rounded))
-            .tracking(0.6)
-            .foregroundStyle(WatchLyTheme.brandRibbon)
-            .lineLimit(1)
-            .fixedSize()
+        // The drawing keeps equal room above and below its capitals, which fill 100 of its 144 units
+        Image("WatchLyWordmark")
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(height: min(scaledWordmarkSize, fontSize * 1.45) * 0.78 * 1.44)
     }
 }
 
