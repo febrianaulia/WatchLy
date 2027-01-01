@@ -509,6 +509,15 @@ private final class PointerObservingWebContainer: NSView {
         }
     }
 
+    // Keys reach the player first and come back here even after it used them. Passed on, macOS would answer
+    // every pause or skip with its alert sound.
+    override func keyDown(with event: NSEvent) {}
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.makeFirstResponder(webView)
+    }
+
     func tearDownMonitor() {
         if let monitor = eventMonitor {
             NSEvent.removeMonitor(monitor)
