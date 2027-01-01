@@ -10,7 +10,7 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20iPadOS%20%7C%20iOS%20%7C%20Windows%20%7C%20Android-0A84FF?style=for-the-badge)](#one-look-on-every-device)
 [![Swift](https://img.shields.io/badge/Swift-5-F05138?style=for-the-badge&logo=swift&logoColor=white)](#inside-the-code)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](./LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.3.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.3.0)
+[![Release](https://img.shields.io/badge/Release-v1.3.1-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.3.1)
 
 [Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Build](#build-from-source) · [Sync](#sync-between-devices) · [Troubleshooting](#troubleshooting)
 
@@ -125,7 +125,7 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 
 ## Install
 
-Download from [**Releases, v1.3.0**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.3.0). You also need a free TMDB token, [described below](#get-a-tmdb-token).
+Download from [**Releases, v1.3.1**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.3.1). You also need a free TMDB token, [described below](#get-a-tmdb-token).
 
 | File | For | How |
 | :--- | :--- | :--- |

@@ -84,7 +84,7 @@ struct ContentView: View {
             if let target = activePlayback {
                 WatchLyPlayerView(
                     target: target,
-                    initialProgress: store.progressFor(target.item)?.progress ?? 0.12,
+                    savedProgress: store.progressFor(target.item),
                     isFullScreen: isWindowFullScreen,
                     onProgressUpdate: { recorded, progress, watchedSec, durationSec in
                         store.recordWatch(

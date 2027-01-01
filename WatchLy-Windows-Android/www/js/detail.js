@@ -1,7 +1,7 @@
 import * as tmdb from './tmdb.js';
 import * as store from './store.js';
 import { openExternal } from './platform.js';
-import { h, icon, iconButton, dialog, menu, card, factList, savedButton, likedButton, artworkImage, actions, button, topTenBadge } from './ui.js';
+import { h, icon, iconButton, dialog, menu, card, factList, playButton, savedButton, likedButton, artworkImage, actions, button, topTenBadge } from './ui.js';
 
 const FIRST_EPISODES = 10;
 const FIRST_RELATED = 9;
@@ -33,11 +33,9 @@ export function openTitle(item) {
 }
 
 function showActions(item, detail, holder) {
-  const entry = store.progressFor(item);
   const trailer = detail && tmdb.trailers(detail)[0];
-  const label = entry ? (tmdb.isTV(item) ? `Resume S${entry.season}:E${entry.episode}` : 'Resume') : 'Play';
   holder.replaceChildren(...[
-    h('button.button.with-icon', { type: 'button', onclick: () => actions.play(item, entry) }, icon('play'), label),
+    playButton(item, { showsEpisode: true }),
     savedButton(item), likedButton(item),
     trailer && iconButton('film', 'Watch the trailer on YouTube', () => openTrailer(trailer), '.outlined'),
   ].filter(Boolean));
@@ -140,7 +138,7 @@ function episodeRow(item, episode, total) {
     'aria-label': `Play episode ${episode.episode_number}, ${episode.name}`,
     onclick: () => actions.play(item, {
       item, season: episode.season_number, episode: episode.episode_number, episodeTitle: episode.name, total,
-      watchedSeconds: isCurrent ? entry.watchedSeconds : null, progress: isCurrent ? entry.progress : null,
+      watchedSeconds: isCurrent ? entry.watchedSeconds : null, durationSeconds: isCurrent ? entry.durationSeconds : null, progress: isCurrent ? entry.progress : null,
     }),
   },
   h('span.still', {}, still && h('img', { src: still, alt: '', loading: 'lazy' }), icon('play')),

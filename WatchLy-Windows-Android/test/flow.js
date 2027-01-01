@@ -63,6 +63,9 @@ export async function run() {
   await until('a report from the player', () => JSON.parse(localStorage.getItem('watchly.library.v1')).continueWatching[0]?.durationSeconds);
   window.watchlyBack();
   seen.closed = !one('.player');
+  (await until('Resume', () => one('.hero .button.round')?.textContent === 'Resume' && one('.watching .card'))).click();
+  seen.resumed = (await until('the player again', () => one('iframe'))).src;
+  window.watchlyBack();
   seen.watched = await until('the time label', () => one('.watching-foot span')?.textContent);
 
   one('.watching .icon-button').click();

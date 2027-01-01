@@ -112,7 +112,7 @@ struct ContentView: View {
         .fullScreenCover(item: $activePlayback) { target in
             WatchLyPlayerView(
                 target: target,
-                initialProgress: store.progressFor(target.item)?.progress ?? 0.12
+                savedProgress: store.progressFor(target.item)
             ) { recorded, progress, watchedSec, durationSec in
                 store.recordWatch(
                     recorded,

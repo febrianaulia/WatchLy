@@ -332,6 +332,20 @@ function toggleButton(isOn, toggle, on, off, extra) {
   return button;
 }
 
+/// Play, or Resume with the episode, kept up to date while it is on screen.
+export function playButton(item, { extra = '', showsEpisode = false } = {}) {
+  const node = h(`button.button.with-icon${extra}`, { type: 'button', onclick: () => actions.play(item) });
+  const update = () => {
+    const entry = store.progressFor(item);
+    const label = entry ? 'Resume' : 'Play';
+    node.replaceChildren(icon('play'), showsEpisode && entry && tmdb.isTV(item) ? `${label} S${entry.season}:E${entry.episode}` : label);
+    node.setAttribute('aria-label', `${label} ${tmdb.titleOf(item)}`);
+  };
+  update();
+  const stop = store.onChange(() => (node.isConnected ? update() : stop()));
+  return node;
+}
+
 export const savedButton = (item) => toggleButton(store.isSaved(item), () => store.toggleSaved(item),
   { name: 'check', label: 'Remove from My List' }, { name: 'plus', label: 'Add to My List' }, '.outlined');
 export const likedButton = (item) => toggleButton(store.isLiked(item), () => store.toggleLiked(item),

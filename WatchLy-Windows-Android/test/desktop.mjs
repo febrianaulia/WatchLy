@@ -12,7 +12,7 @@ const installed = process.argv[2];
 const [command, args] = installed ? [installed, []] : [createRequire(import.meta.url)('electron'), [folder]];
 rmSync(join(tmpdir(), 'watchly-test'), { recursive: true, force: true });
 const server = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: 'inherit' });
-const app = spawn(command, [...args, '--remote-debugging-port=9333'], { env: { ...process.env, WATCHLY_TEST_API: 'http://127.0.0.1:8766/3' }, stdio: 'inherit' });
+const app = spawn(command, [...args, '--remote-debugging-port=9333', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'], { env: { ...process.env, WATCHLY_TEST_API: 'http://127.0.0.1:8766/3' }, stdio: 'inherit' });
 
 let failure;
 try {

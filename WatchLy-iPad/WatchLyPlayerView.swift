@@ -28,12 +28,14 @@ private enum VidfastMirror: String, CaseIterable, Identifiable {
 
 struct WatchLyPlayerView: View {
     let initialTarget: PlaybackTarget
-    let initialProgress: Double
+    let savedProgress: WatchProgress?
     let onProgressUpdate: (PlaybackTarget, Double?, Double?, Double?) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentTarget: PlaybackTarget
+    // Kept apart from currentTarget: VidFast can move to the next episode by itself, and that must not reload the page
+    @State private var stream: Stream
     @State private var selectedMirror: VidfastMirror = .vc
     @State private var reloadNonce = 0
     @State private var isBooting = true
@@ -47,17 +49,25 @@ struct WatchLyPlayerView: View {
 
     init(
         target: PlaybackTarget,
-        initialProgress: Double = 0.12,
+        savedProgress: WatchProgress?,
         onProgressUpdate: @escaping (PlaybackTarget, Double?, Double?, Double?) -> Void
     ) {
         self.initialTarget = target
-        self.initialProgress = initialProgress
+        // A saved position belongs to one episode
+        let saved = savedProgress.flatMap { $0.season == target.season && $0.episode == target.episode ? $0 : nil }
+        self.savedProgress = saved
         self.onProgressUpdate = onProgressUpdate
         self._currentTarget = State(initialValue: target)
+        self._stream = State(initialValue: Stream(target: target, startAt: saved?.resumePoint))
+    }
+
+    private struct Stream {
+        let target: PlaybackTarget
+        let startAt: Double?
     }
 
     private var activeURL: URL? {
-        currentTarget.vidfastURL(host: selectedMirror.rawValue)
+        stream.target.vidfastURL(host: selectedMirror.rawValue, startAt: stream.startAt)
     }
 
     private var hudVisible: Bool {
@@ -183,10 +193,12 @@ struct WatchLyPlayerView: View {
                             if reduceMotion {
                                 isBooting = true
                                 currentTarget = nextTarget
+                                stream = Stream(target: nextTarget, startAt: nil)
                             } else {
                                 withAnimation(.easeInOut(duration: 0.2)) {
                                     isBooting = true
                                     currentTarget = nextTarget
+                                    stream = Stream(target: nextTarget, startAt: nil)
                                 }
                             }
                             sessionStart = Date()
@@ -253,14 +265,14 @@ struct WatchLyPlayerView: View {
         .statusBarHidden(true)
         .onAppear {
             sessionStart = Date()
-            onProgressUpdate(currentTarget, max(0.12, initialProgress), nil, nil)
+            onProgressUpdate(currentTarget, max(0.12, savedProgress?.progress ?? 0), nil, nil)
             revealControlsTemporarily()
         }
         .onDisappear {
             hideControlsTask?.cancel()
             commitSessionProgress()
         }
-        .task(id: "\(currentTarget.id)-\(selectedMirror.rawValue)-\(reloadNonce)") {
+        .task(id: "\(stream.target.id)-\(selectedMirror.rawValue)-\(reloadNonce)") {
             try? await Task.sleep(for: .seconds(2.4))
             guard !Task.isCancelled else { return }
             await MainActor.run {
@@ -323,6 +335,7 @@ struct WatchLyPlayerView: View {
     }
 
     private func reloadStream() {
+        stream = Stream(target: currentTarget, startAt: reportedWatchedSeconds ?? stream.startAt)
         loadErrorMessage = nil
         isBooting = true
         reloadNonce += 1
@@ -331,6 +344,7 @@ struct WatchLyPlayerView: View {
 
     private func switchMirror(to mirror: VidfastMirror) {
         selectedMirror = mirror
+        stream = Stream(target: currentTarget, startAt: reportedWatchedSeconds ?? stream.startAt)
         loadErrorMessage = nil
         isBooting = true
         reloadNonce += 1
@@ -375,9 +389,51 @@ struct WatchLyPlayerView: View {
         let elapsed = max(0, Date().timeIntervalSince(sessionStart))
         let assumedTotal: Double = currentTarget.item.isTV ? 2700 : 6300
         let added = elapsed / assumedTotal
-        let base = max(0.12, initialProgress)
+        let base = max(0.12, savedProgress?.progress ?? 0)
         let finalProgress = min(0.95, max(base, base + added))
-        onProgressUpdate(currentTarget, finalProgress, elapsed, assumedTotal)
+        // The bar may be an estimate, but a guessed time must never replace the position the player reported
+        onProgressUpdate(currentTarget, finalProgress, nil, nil)
+    }
+}
+
+// MARK: - Player Page
+
+/// VidFast reports the playback position only to a page that holds it in a frame, so the stream is opened inside this one.
+private enum VidfastPage {
+    static let messageName = "watchlyPlayer"
+    static let baseURL = URL(string: "https://localhost/")!
+
+    static func html(for url: URL) -> String {
+        let source = url.absoluteString.replacingOccurrences(of: "&", with: "&amp;")
+        return """
+        <!DOCTYPE html>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <style>html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: 0; overflow: hidden; background: #000 }</style>
+        <iframe title="Video player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen src="\(source)"></iframe>
+        <script>
+        const frame = document.querySelector('iframe');
+        const send = (report) => webkit.messageHandlers.\(messageName).postMessage(report);
+        const silence = setTimeout(() => send({ state: 'silent' }), 20000);
+        let hasAnswered = false;
+        let lastSent = 0;
+        addEventListener('message', ({ source, data }) => {
+            if (source !== frame.contentWindow) return;
+            try { if (typeof data === 'string') data = JSON.parse(data); } catch { return; }
+            if (!data || typeof data !== 'object') return;
+            if (!hasAnswered) {
+                hasAnswered = true;
+                clearTimeout(silence);
+                send({ state: 'ready' });
+            }
+            const { event, currentTime, duration, season, episode } = data.data ?? data;
+            // Before the first second the stream has not reached its starting point yet
+            if (!(duration > 30) || !(currentTime >= 1)) return;
+            if (Date.now() - lastSent < 4000 && event !== 'pause' && event !== 'seeked') return;
+            lastSent = Date.now();
+            send({ currentTime, duration, season: Number(season) || null, episode: Number(episode) || null });
+        });
+        </script>
+        """
     }
 }
 
@@ -441,40 +497,7 @@ private struct WatchLyWebView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsAirPlayForMediaPlayback = true
 
-        // Main-frame-only passive listener so embedded video iframes stay untouched
-        let scriptSource = """
-        (function() {
-            var lastSent = 0;
-            function emit(ct, dur, season, ep) {
-                var now = Date.now();
-                if (now - lastSent < 4000) return;
-                lastSent = now;
-                try {
-                    window.webkit.messageHandlers.watchlyProgress.postMessage({
-                        currentTime: Number(ct) || 0,
-                        duration: Number(dur) || 0,
-                        season: season ? Number(season) : null,
-                        episode: ep ? Number(ep) : null
-                    });
-                } catch (e) {}
-            }
-            window.addEventListener('message', function(e) {
-                try {
-                    var payload = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
-                    if (!payload || typeof payload !== 'object') return;
-                    var data = payload.data || payload;
-                    var ct = data.currentTime || (data.progress && data.progress.watched);
-                    var dur = data.duration || (data.progress && data.progress.duration);
-                    if (dur && dur > 30 && ct >= 0) {
-                        emit(ct, dur, data.season || data.last_season_watched, data.episode || data.last_episode_watched);
-                    }
-                } catch (err) {}
-            });
-        })();
-        """
-        let userScript = WKUserScript(source: scriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
-        config.userContentController.addUserScript(userScript)
-        config.userContentController.add(context.coordinator, name: "watchlyProgress")
+        config.userContentController.add(context.coordinator, name: VidfastPage.messageName)
 
         // Keep native WebKit User-Agent and avoid extra gesture recognizers on WKWebView so HTML5 Play works cleanly
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -488,7 +511,7 @@ private struct WatchLyWebView: UIViewRepresentable {
 
         context.coordinator.lastRequestedURL = url
         context.coordinator.lastReloadNonce = reloadNonce
-        webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 45))
+        webView.loadHTMLString(VidfastPage.html(for: url), baseURL: VidfastPage.baseURL)
         return container
     }
 
@@ -501,7 +524,7 @@ private struct WatchLyWebView: UIViewRepresentable {
         if context.coordinator.lastRequestedURL != url || context.coordinator.lastReloadNonce != reloadNonce {
             context.coordinator.lastRequestedURL = url
             context.coordinator.lastReloadNonce = reloadNonce
-            container.webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 45))
+            container.webView.loadHTMLString(VidfastPage.html(for: url), baseURL: VidfastPage.baseURL)
         }
     }
 
@@ -510,7 +533,7 @@ private struct WatchLyWebView: UIViewRepresentable {
         container.webView.loadHTMLString("", baseURL: nil)
         let dataStore = container.webView.configuration.websiteDataStore
         dataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
-        container.webView.configuration.userContentController.removeScriptMessageHandler(forName: "watchlyProgress")
+        container.webView.configuration.userContentController.removeScriptMessageHandler(forName: VidfastPage.messageName)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
@@ -530,10 +553,15 @@ private struct WatchLyWebView: UIViewRepresentable {
             self.onProgressSignal = onProgressSignal
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            DispatchQueue.main.async {
-                self.onLoaded()
-            }
+        // Ads try to replace the page. Only the page the app wrote itself may load in the main frame.
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+            let isOwnPage = navigationAction.request.url?.host == VidfastPage.baseURL.host || navigationAction.request.url?.scheme == "about"
+            decisionHandler(!isMainFrame || isOwnPage ? .allow : .cancel)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -564,9 +592,18 @@ private struct WatchLyWebView: UIViewRepresentable {
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == "watchlyProgress",
-                  let dict = message.body as? [String: Any],
-                  let ct = dict["currentTime"] as? Double,
+            guard message.name == VidfastPage.messageName, let dict = message.body as? [String: Any] else { return }
+            if let state = dict["state"] as? String {
+                DispatchQueue.main.async {
+                    if state == "ready" {
+                        self.onLoaded()
+                    } else {
+                        self.onLoadFailed("The player did not answer. Check your connection, or switch servers.")
+                    }
+                }
+                return
+            }
+            guard let ct = dict["currentTime"] as? Double,
                   let dur = dict["duration"] as? Double else { return }
             let season = dict["season"] as? Int
             let episode = dict["episode"] as? Int

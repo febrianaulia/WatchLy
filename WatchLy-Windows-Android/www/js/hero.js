@@ -1,6 +1,5 @@
 import * as tmdb from './tmdb.js';
-import * as store from './store.js';
-import { h, icon, iconButton, savedButton, factList, ribbonFor, reducedMotion, actions } from './ui.js';
+import { h, icon, iconButton, playButton, savedButton, factList, ribbonFor, reducedMotion, actions } from './ui.js';
 
 const SLIDES = 5;
 const INTERVAL = 9000;
@@ -35,7 +34,6 @@ export function hero(items, rankLabel) {
     index = next;
     [...dots.children].forEach((dot, position) => dot.classList.toggle('is-current', position === next));
     const item = slides[next];
-    const entry = store.progressFor(item);
     const ribbon = ribbonFor(item);
     const heading = h('h2.title-name', {}, tmdb.titleOf(item));
     const facts = h('p.facts', {}, h('span', {}, tmdb.yearOf(item)));
@@ -43,7 +41,7 @@ export function hero(items, rankLabel) {
     const slide = h('div.slide', {}, wide, h('div.hero-shade'),
       h('div.hero-text', {}, heading, facts, h('p.overview', {}, item.overview),
         h('div.hero-actions', {},
-          h('button.button.round.with-icon', { type: 'button', 'aria-label': `${entry ? 'Resume' : 'Play'} ${tmdb.titleOf(item)}`, onclick: () => actions.play(item, entry) }, icon('play'), entry ? 'Resume' : 'Play'),
+          playButton(item, { extra: '.round' }),
           h('button.button.round.grey', { type: 'button', 'aria-label': `More info about ${tmdb.titleOf(item)}`, onclick: () => actions.open(item) }, 'More Info'),
           savedButton(item))),
       h('div.chips', {}, h('span', {}, rankLabel(items.indexOf(item))), ribbon && h('span.ribbon-chip', {}, ribbon)));

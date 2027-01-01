@@ -464,13 +464,10 @@ struct PlaybackTarget: Identifiable, Hashable {
 
     var id: String { "\(item.tmdbType)-\(item.id)-\(season)-\(episode)" }
 
-    var vidfastURL: URL? {
-        vidfastURL(host: "vidfast.vc")
-    }
-
-    func vidfastURL(host: String) -> URL? {
+    func vidfastURL(host: String, startAt: Double? = nil) -> URL? {
         // The app's own bar names the title, so VidFast hides its copy and moves its corner buttons below that bar
-        let options = "title=false&serverPickerOffsetY=48&chromecastOffsetY=48"
+        var options = "title=false&serverPickerOffsetY=48&chromecastOffsetY=48"
+        if let startAt { options += "&startAt=\(Int(startAt))" }
         if item.isTV {
             return URL(string: "https://\(host)/tv/\(item.id)/\(season)/\(episode)?\(options)")
         }
@@ -513,6 +510,13 @@ struct WatchProgress: Identifiable, Codable, Hashable {
     var lastWatched: Date
 
     var id: String { "\(item.tmdbType)-\(item.id)" }
+
+    /// Where to pick up again. Nil for the first seconds and for the credits, which both start over.
+    var resumePoint: Double? {
+        guard let watchedSeconds, watchedSeconds > 30 else { return nil }
+        if let durationSeconds, watchedSeconds > durationSeconds * 0.95 { return nil }
+        return watchedSeconds
+    }
 
     /// Nil until the player has reported a real duration, so an estimate is never shown as watched time.
     var timeLabel: String? {

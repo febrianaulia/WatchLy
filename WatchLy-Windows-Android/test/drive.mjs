@@ -68,6 +68,7 @@ export async function checkFlow(page, name) {
     'search says when nothing matches': seen.none.startsWith('Nothing found'),
     'a genre fills a grid': seen.genre > 0,
     'the player opens and closes': seen.player.includes('/player/movie/') && seen.closed,
+    'a film continues where it stopped': Number(seen.resumed.match(/startAt=(\d+)/)?.[1]) > 600,
     'watched time is saved': /^\d+ of 60m$/.test(seen.watched),
     'Continue Watching can be cleared': seen.cleared,
     'Settings and About open and close': seen.dialogs === 2 && seen.allClosed,

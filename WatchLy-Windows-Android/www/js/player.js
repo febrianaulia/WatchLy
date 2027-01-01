@@ -11,15 +11,27 @@ const HIDE_AFTER = 3500;
 const SILENT_AFTER = 20_000;
 
 let current = null;
+
+/// The first seconds and the credits both start over. The same rule as WatchProgress.resumePoint in the Apple apps.
+function resumePoint(entry) {
+  const { watchedSeconds, durationSeconds } = entry ?? {};
+  if (!(watchedSeconds > 30) || watchedSeconds > durationSeconds * 0.95) return 0;
+  return watchedSeconds;
+}
+
 export const isOpen = () => current !== null;
 /// Called by the shells when the pointer moves or the screen is touched, because the video frame keeps those events.
 window.watchlyActivity = () => current?.reveal();
 
-export function play(item, entry) {
+/// `chosen` names an episode or a saved entry. Its position is read again here, because the button may have been drawn before the last watch.
+export function play(item, chosen) {
   current?.layer.close();
+  const saved = store.progressFor(item);
+  const isSaved = saved && (!chosen || (chosen.season === saved.season && chosen.episode === saved.episode));
+  const entry = isSaved ? { ...chosen, ...saved, total: chosen?.total } : chosen;
   let target = { item, season: entry?.season ?? 1, episode: entry?.episode ?? 1, episodeTitle: entry?.episodeTitle ?? null };
   let total = entry?.total ?? null;
-  let resumeAt = entry?.watchedSeconds ?? 0;
+  let resumeAt = resumePoint(entry);
   let startedAt = Date.now();
   let reported = null;
   let lastSaved = 0;
@@ -33,12 +45,12 @@ export function play(item, entry) {
   const next = h('button.player-button', { type: 'button', onclick: () => goTo(target.season, target.episode + 1) }, h('span'), icon('next'));
   const cover = h('div.player-cover', {}, logoImage(52), wordmark(), h('span.spinner'), h('p.secondary', { role: 'status' }, `Preparing ${tmdb.titleOf(item)}...`));
   const silent = h('div.player-notice', { hidden: true, role: 'alert' },
-    h('p', {}, 'The player has not answered. Check your connection, or reload the stream.'), button('Reload Stream', () => load()));
+    h('p', {}, 'The player has not answered. Check your connection, or reload the stream.'), button('Reload Stream', reload));
   const full = toggleFullScreen && iconButton('expand', 'Full screen (F11)', toggleFullScreen);
   const bar = h('div.player-bar', {},
     h('button.player-button', { type: 'button', 'aria-label': `Close player, playing ${tmdb.titleOf(item)}`, onclick: () => layer.close(), autofocus: true },
       icon('left'), h('span.player-title', {}, h('b', {}, tmdb.titleOf(item)), badge)),
-    h('span.spacer'), next, full, iconButton('reload', 'Reload Stream', () => load()));
+    h('span.spacer'), next, full, iconButton('reload', 'Reload Stream', reload));
   const node = h('div.player', { tabIndex: -1, onpointermove: () => reveal(), onkeydown: () => reveal(), onfocusin: () => reveal() }, frame, cover, silent, bar);
 
   function reveal() {
@@ -53,12 +65,17 @@ export function play(item, entry) {
     reveal();
     const isTV = tmdb.isTV(item);
     const path = isTV ? `tv/${item.id}/${target.season}/${target.episode}` : `movie/${item.id}`;
-    frame.src = `${HOST}/${path}?${OPTIONS}${resumeAt > 30 ? `&startAt=${Math.floor(resumeAt)}` : ''}`;
+    frame.src = `${HOST}/${path}?${OPTIONS}${resumeAt ? `&startAt=${Math.floor(resumeAt)}` : ''}`;
     badge.textContent = isTV ? (target.episodeTitle ? `S${target.season}:E${target.episode} · ${target.episodeTitle}` : `Season ${target.season} · Episode ${target.episode}`) : '';
     next.hidden = !(isTV && total && target.episode < total);
     next.firstChild.textContent = `Next Episode (E${target.episode + 1})`;
     clearTimeout(silentTimer);
     silentTimer = setTimeout(() => { silent.hidden = false; reveal(); }, SILENT_AFTER);
+  }
+
+  function reload() {
+    resumeAt = reported?.watchedSeconds ?? resumeAt;
+    load();
   }
 
   function answered() {
@@ -90,7 +107,8 @@ export function play(item, entry) {
     const data = payload.data ?? payload;
     const time = data.currentTime ?? data.progress?.watched;
     const duration = data.duration ?? data.progress?.duration;
-    if (!(duration > 30) || !(time >= 0) || Date.now() - lastSaved < 4000) return;
+    if (!(duration > 30) || !(time >= 0) || time < 1) return;
+    if (Date.now() - lastSaved < 4000 && data.event !== 'pause' && data.event !== 'seeked') return;
     lastSaved = Date.now();
     const season = Number(data.season);
     const episode = Number(data.episode);
@@ -101,7 +119,6 @@ export function play(item, entry) {
       next.hidden = !(total && season === (entry?.season ?? 1) && episode < total);
       next.firstChild.textContent = `Next Episode (E${episode + 1})`;
     }
-    if (time < 1) return;
     reported = { progress: Math.min(0.96, Math.max(0.05, time / duration)), watchedSeconds: time, durationSeconds: duration };
     store.recordWatch(target, reported);
   }
