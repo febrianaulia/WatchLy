@@ -12,6 +12,8 @@ async function clearLauncherWarning() {
   for (let tries = 0; tries < 5 && line('window', 'mCurrentFocus').includes('Not Responding: com.google.android.apps.nexuslauncher'); tries += 1) {
     adb('shell', 'am', 'force-stop', 'com.google.android.apps.nexuslauncher');
     await pause(2000);
+    start(); // the launcher comes back in front of the app
+    await pause(1500);
   }
 }
 
