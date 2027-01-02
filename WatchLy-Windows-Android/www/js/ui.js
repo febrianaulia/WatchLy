@@ -56,7 +56,7 @@ export function icon(name) {
 export const iconButton = (name, label, onclick, extra = '') =>
   h(`button.icon-button${extra}`, { type: 'button', title: label, 'aria-label': label, onclick }, icon(name));
 
-export const wordmark = () => h('img.wordmark', { src: 'wordmark.svg', alt: '', width: 620, height: 144 });
+export const wordmark = () => h('img.wordmark', { src: 'wordmark.svg', alt: '', width: 451, height: 140 });
 export const logoImage = (size) => h('img.app-logo', { src: 'logo.png', alt: '', width: size, height: size });
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const announce = (text) => { document.getElementById('live').textContent = text; };

@@ -172,8 +172,6 @@ struct WatchLyBrandLockup: View {
 
             if showWordmark {
                 wordmark
-                    .foregroundStyle(WatchLyTheme.brandCream)
-                    .background { wordmark.foregroundStyle(WatchLyTheme.accent).blur(radius: fontSize * 0.42) }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -181,11 +179,11 @@ struct WatchLyBrandLockup: View {
     }
 
     private var wordmark: some View {
-        // The drawing keeps equal room above and below its capitals, which fill 100 of its 144 units
+        // The drawing keeps equal room above and below its small letters; the l reaches 100 of its 140 units up
         Image("WatchLyWordmark")
             .resizable()
             .aspectRatio(contentMode: .fit)
-            .frame(height: min(scaledWordmarkSize, fontSize * 1.45) * 0.78 * 1.44)
+            .frame(height: min(scaledWordmarkSize, fontSize * 1.45) * 1.4)
     }
 }
 
@@ -244,8 +242,8 @@ struct WatchLyIntro: View {
         let isTall = size.height > size.width
         // The mark is 90 by 74 units
         let unit = size.width * (isTall ? 0.30 : 0.15) / 90
-        let wordHeight = 46 * 1.44 * unit
-        let wordWidth = wordHeight * 620 / 144
+        let wordHeight = 80.5 * unit
+        let wordWidth = wordHeight * 451 / 140
         let gap = 24 * unit
 
         let open = easeOut(ramp(0.10, 0.45))
@@ -279,8 +277,6 @@ struct WatchLyIntro: View {
                 .overlay(alignment: .leading) {
                     let word = Image("WatchLyWordmark").resizable()
                     word
-                        .foregroundStyle(WatchLyTheme.brandCream)
-                        .background { word.foregroundStyle(WatchLyTheme.accent).blur(radius: 9 * unit) }
                         .frame(width: wordWidth, height: wordHeight)
                         .mask(alignment: .leading) {
                             Rectangle()
