@@ -89,6 +89,7 @@ export async function run() {
   key('Escape');
   key('Escape');
   seen.allClosed = !one('.dialog');
-  seen.introEnded = !one('.intro');
+  await until('the opening to end', () => !one('.intro'));
+  seen.introEnded = true;
   return seen;
 }
