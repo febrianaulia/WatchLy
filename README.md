@@ -28,8 +28,8 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/macos/02-top-10.jpg" alt="Mac Home with Trending Now, Top 10 Movies Today, and Indonesian Movies" width="100%" /><br /><sub><b>Home</b>: trending titles and the numbered Top 10.</sub></td>
-    <td width="50%"><img src="docs/screenshots/macos/03-rows.jpg" alt="Mac Home rows for horror, Netflix series, comedy, and crime" width="100%" /><br /><sub><b>More rows</b>: genres, countries, studios, and networks further down.</sub></td>
+    <td width="50%"><img src="docs/screenshots/macos/02-top-10.jpg" alt="Mac Home with Continue Watching, Trending Now, and Top 10 Movies Today" width="100%" /><br /><sub><b>Home</b>: trending titles and the numbered Top 10.</sub></td>
+    <td width="50%"><img src="docs/screenshots/macos/03-rows.jpg" alt="Mac Home rows for Top 10, Indonesian movies, and top rated series" width="100%" /><br /><sub><b>More rows</b>: genres, countries, studios, and networks further down.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/macos/04-new-and-popular.jpg" alt="Mac New and Popular tab with both Top 10 rows" width="100%" /><br /><sub><b>New &amp; Popular</b>: both Top 10 lists, theaters, and this week's episodes.</sub></td>
@@ -47,7 +47,7 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
     <td width="50%"><img src="docs/screenshots/ipad/02-new-and-popular.jpg" alt="iPad New and Popular tab" width="100%" /><br /><sub><b>New &amp; Popular</b></sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/ipad/03-rows.jpg" alt="iPad Home rows for Korean dramas, horror, Netflix series, and comedy" width="100%" /><br /><sub><b>Genre and country rows</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/ipad/03-rows.jpg" alt="iPad Home rows for romance movies, Korean movies, and sci-fi series" width="100%" /><br /><sub><b>Genre and country rows</b></sub></td>
     <td width="50%"><img src="docs/screenshots/ipad/04-title.jpg" alt="iPad title window for Dune: Part Three" width="100%" /><br /><sub><b>Title window</b></sub></td>
   </tr>
 </table>
@@ -58,8 +58,8 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
   <tr>
     <td width="25%"><img src="docs/screenshots/iphone/01-home.jpg" alt="iPhone Home with a portrait featured title and the glass tab bar" width="100%" /><br /><sub><b>Home</b></sub></td>
     <td width="25%"><img src="docs/screenshots/iphone/02-new-and-popular.jpg" alt="iPhone New and Popular tab" width="100%" /><br /><sub><b>New &amp; Popular</b></sub></td>
-    <td width="25%"><img src="docs/screenshots/iphone/03-rows.jpg" alt="iPhone Home rows for animated movies, thrillers, and Disney+ series" width="100%" /><br /><sub><b>Genre rows</b></sub></td>
-    <td width="25%"><img src="docs/screenshots/iphone/04-title.jpg" alt="iPhone title page for Avengers: Doomsday" width="100%" /><br /><sub><b>Title page</b></sub></td>
+    <td width="25%"><img src="docs/screenshots/iphone/03-rows.jpg" alt="iPhone Home rows for Korean movies, sci-fi series, animated movies, and thrillers" width="100%" /><br /><sub><b>Genre rows</b></sub></td>
+    <td width="25%"><img src="docs/screenshots/iphone/04-title.jpg" alt="iPhone title page for Dune: Part Three" width="100%" /><br /><sub><b>Title page</b></sub></td>
   </tr>
 </table>
 
