@@ -125,6 +125,11 @@ export function schedule() {
   timer = setTimeout(sync, 1200);
 }
 
+/// Used when the app comes back to the front, which can happen many times in a row.
+export function refresh() {
+  if (Date.now() - (lastSynced ?? 0) > 10_000) sync();
+}
+
 export async function sync() {
   if (!session || isSyncing) return;
   isSyncing = true;

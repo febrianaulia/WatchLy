@@ -196,7 +196,7 @@ struct CardMenu: View {
         if let onRemove {
             Divider()
             Button(role: .destructive, action: onRemove) {
-                Label("Remove from Continue Watching", systemImage: "xmark")
+                Label(context.store.progressFor(item)?.isFinished == true ? "Remove from Watch History" : "Remove from Continue Watching", systemImage: "xmark")
             }
         }
     }
@@ -334,6 +334,7 @@ struct ArtworkRail: View {
 }
 
 struct ContinueWatchingRail: View {
+    let title: String
     let entries: [WatchProgress]
     let context: WatchLyCatalogContext
     let onResume: (WatchProgress) -> Void
@@ -342,7 +343,7 @@ struct ContinueWatchingRail: View {
     var body: some View {
         let size = CGSize(width: context.metrics.cardWidth, height: context.metrics.cardHeight)
 
-        RailSection(title: "Continue Watching", metrics: context.metrics) {
+        RailSection(title: title, metrics: context.metrics) {
             ForEach(entries) { entry in
                 VStack(spacing: 0) {
                     ArtworkCard(

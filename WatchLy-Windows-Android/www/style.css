@@ -329,15 +329,14 @@ input::placeholder { color: var(--text-muted); opacity: 1; }
 .server > :not(summary) { margin-bottom: 12px; }
 .sheet { padding: 0 28px 28px; }
 .sheet .title-close { margin-inline-end: -16px; }
-.settings-head { position: relative; display: grid; gap: 4px; margin: 0 -28px; padding: 128px 28px 18px; border-radius: 8px 8px 0 0; overflow: hidden; isolation: isolate; }
-.settings-head > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-/* Dark enough under the text for 4.5:1 on a white picture */
-.settings-head::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgb(24 24 24 / .3), rgb(24 24 24 / .88) 48%, var(--surface)); }
+.settings-head { display: grid; gap: 4px; margin: 0 -28px; padding: 28px 28px 18px; border-radius: 8px 8px 0 0; background: var(--surface-elevated); }
+.settings-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.settings-brand .wordmark { height: 42px; }
 .settings-head h1 { font-size: 32px; }
 .settings-head .muted { color: var(--text-secondary); }
-.bookmark { position: absolute; top: 0; left: 28px; width: 24px; height: 64px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 12px), 0 100%); }
 .strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 14px; }
-.strip > span { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 6px; }
+.strip > * { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 6px; }
+.strip > button { display: block; width: 100%; padding: 0; }
 .strip b { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / .85); font-size: 20px; }
 .settings-library .row > span { flex: 1 1 160px; }
 .sheet section { padding: 20px 0; border-bottom: 1px solid var(--hairline); }

@@ -481,46 +481,54 @@ private struct SettingsRow: View {
     }
 }
 
-/// The logo's bookmark, as it hangs from the top edge of Settings and falls in the opening.
-struct BookmarkShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.midX, y: max(rect.minY, rect.maxY - rect.width / 2)))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            path.closeSubpath()
-        }
-    }
-}
-
-/// The first few titles of a list as artwork, with the number of those left out on the last one.
+/// The first titles of a list as artwork. The last one says how many are left out, and opens the whole list.
 private struct ArtworkStrip: View {
     let items: [MediaItem]
     let tmdb: TMDBService
     let width: CGFloat
 
+    @State private var showsAll = false
+
     var body: some View {
         let slots = width >= 460 ? 4 : 3
         let cell = max(0, (width - CGFloat(slots - 1) * 8) / CGFloat(slots))
+        let shown = showsAll ? items : Array(items.prefix(slots))
 
-        HStack(spacing: 8) {
-            ForEach(Array(items.prefix(slots).enumerated()), id: \.element.key) { index, item in
-                CardArtwork(item: item, tmdb: tmdb, size: CGSize(width: cell, height: cell * 9 / 16))
-                    .overlay {
-                        if index == slots - 1, items.count > slots {
-                            Color.black.opacity(0.85)
-                            Text("+\(items.count - slots + 1)")
-                                .watchLyFont(size: 20, weight: .bold, relativeTo: .title3)
-                                .foregroundStyle(WatchLyTheme.textPrimary)
+        VStack(alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 8), count: slots), alignment: .leading, spacing: 8) {
+                ForEach(Array(shown.enumerated()), id: \.element.key) { index, item in
+                    let isMore = !showsAll && index == slots - 1 && items.count > slots
+                    let picture = CardArtwork(item: item, tmdb: tmdb, size: CGSize(width: cell, height: cell * 9 / 16))
+                        .overlay {
+                            if isMore {
+                                Color.black.opacity(0.85)
+                                Text("+\(items.count - slots + 1)")
+                                    .watchLyFont(size: 20, weight: .bold, relativeTo: .title3)
+                                    .foregroundStyle(WatchLyTheme.textPrimary)
+                            }
                         }
+                        .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.chip, style: .continuous))
+                    if isMore {
+                        Button { showsAll = true } label: { picture.contentShape(Rectangle()) }
+                            .buttonStyle(WatchLyControlStyle(cornerRadius: WatchLyRadius.chip))
+                            .accessibilityLabel("Show all \(items.count) titles")
+                    } else {
+                        // The row above already says what the list is and how long it is
+                        picture.accessibilityHidden(true)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.chip, style: .continuous))
+                }
+            }
+            if showsAll && items.count > slots {
+                Button { showsAll = false } label: {
+                    Text("Show less")
+                        .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                        .foregroundStyle(WatchLyTheme.textSecondary)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(WatchLyControlStyle())
             }
         }
-        // The row above already says what the list is and how long it is
-        .accessibilityHidden(true)
     }
 }
 
@@ -630,6 +638,7 @@ struct WatchLySettingsView: View {
     @State private var statusIsError = false
     @State private var aboutPresented = false
     @State private var confirmClearHistory = false
+    @State private var confirmClearWatched = false
     @State private var confirmClearMyList = false
     @State private var confirmClearCache = false
     @State private var cacheSizeLabel = "Calculating..."
@@ -690,7 +699,15 @@ struct WatchLySettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes \(titleCount(store.continueWatching.count)) from your watch history.")
+            Text("This removes \(titleCount(store.continueWatching.filter { !$0.isFinished }.count)) from Continue Watching.")
+        }
+        .alert("Clear Watch History?", isPresented: $confirmClearWatched) {
+            Button("Clear History", role: .destructive) {
+                withAnimation { store.clearContinueWatching(finished: true) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes \(titleCount(store.continueWatching.filter(\.isFinished).count)) from Watch History.")
         }
         .alert("Clear My List?", isPresented: $confirmClearMyList) {
             Button("Clear My List", role: .destructive) {
@@ -710,11 +727,10 @@ struct WatchLySettingsView: View {
         AccountSection(tmdb: tmdb, store: store, cloudSync: cloudSync, onSyncedTokenChanged: onTokenUpdated)
     }
 
-    /// Opens on the title watched last, so Settings looks like the library it manages.
     private var header: some View {
-        let item = store.continueWatching.first?.item ?? store.myList.first
-
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            WatchLyBrandLockup(iconSize: 40, fontSize: 30)
+                .padding(.bottom, 20)
             Text("Settings")
                 .watchLyFont(size: 32, weight: .bold, relativeTo: .largeTitle)
                 .foregroundStyle(WatchLyTheme.textPrimary)
@@ -728,50 +744,38 @@ struct WatchLySettingsView: View {
             }
         }
         .padding(.horizontal, inset)
-        .padding(.top, 128)
+        .padding(.top, 28)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            WatchLyTheme.surfaceElevated
-                .overlay(alignment: .top) {
-                    CachedImage(url: item?.backdropURL ?? item?.posterURL, placeholder: { Color.clear }, failure: { Color.clear })
-                }
-                .overlay {
-                    // Dark enough under the text for 4.5:1 on a white picture
-                    LinearGradient(
-                        stops: [
-                            .init(color: WatchLyTheme.surface.opacity(0.3), location: 0),
-                            .init(color: WatchLyTheme.surface.opacity(0.88), location: 0.48),
-                            .init(color: WatchLyTheme.surface, location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-                .clipped()
-                .accessibilityHidden(true)
-        }
-        .overlay(alignment: .topLeading) {
-            BookmarkShape()
-                .fill(WatchLyTheme.accent)
-                .frame(width: 24, height: 64)
-                .padding(.leading, inset)
-                .accessibilityHidden(true)
-        }
+        .background(WatchLyTheme.surfaceElevated)
     }
 
     private func librarySection(width: CGFloat) -> some View {
         SettingsSection(title: "Your Library") {
+            let watching = store.continueWatching.filter { !$0.isFinished }
+            let watched = store.continueWatching.filter(\.isFinished)
             SettingsRow(
                 title: "Continue Watching",
-                detail: store.continueWatching.isEmpty ? "Titles you start appear here" : titleCount(store.continueWatching.count),
-                spokenAction: "Clear Continue Watching history",
-                isEnabled: !store.continueWatching.isEmpty
+                detail: watching.isEmpty ? "Titles you start appear here" : titleCount(watching.count),
+                spokenAction: "Clear Continue Watching",
+                isEnabled: !watching.isEmpty
             ) {
                 confirmClearHistory = true
             }
-            if !store.continueWatching.isEmpty {
-                ArtworkStrip(items: store.continueWatching.map(\.item), tmdb: tmdb, width: width)
+            if !watching.isEmpty {
+                ArtworkStrip(items: watching.map(\.item), tmdb: tmdb, width: width)
+                    .padding(.bottom, 10)
+            }
+            SettingsRow(
+                title: "Watch History",
+                detail: watched.isEmpty ? "Films you finish appear here" : titleCount(watched.count),
+                spokenAction: "Clear Watch History",
+                isEnabled: !watched.isEmpty
+            ) {
+                confirmClearWatched = true
+            }
+            if !watched.isEmpty {
+                ArtworkStrip(items: watched.map(\.item), tmdb: tmdb, width: width)
                     .padding(.bottom, 10)
             }
             SettingsRow(
@@ -962,7 +966,7 @@ struct WatchLyAboutView: View {
 
     private var library: some View {
         HStack(alignment: .top, spacing: 8) {
-            count(store.continueWatching.count, "In progress")
+            count(store.continueWatching.filter { !$0.isFinished }.count, "In progress")
             count(store.myList.count, "On My List")
             count(store.likedKeys.count, "Liked")
         }

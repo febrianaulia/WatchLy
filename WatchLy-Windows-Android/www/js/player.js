@@ -14,6 +14,7 @@ let current = null;
 
 /// The first seconds and the credits both start over. The same rule as WatchProgress.resumePoint in the Apple apps.
 function resumePoint(entry) {
+  if (entry && store.isFinished(entry)) return 0;
   const { watchedSeconds, durationSeconds } = entry ?? {};
   if (!(watchedSeconds > 30) || watchedSeconds > durationSeconds * 0.95) return 0;
   return watchedSeconds;

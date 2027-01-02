@@ -512,8 +512,14 @@ struct WatchProgress: Identifiable, Codable, Hashable {
     var id: String { "\(item.tmdbType)-\(item.id)" }
 
     /// Where to pick up again. Nil for the first seconds and for the credits, which both start over.
+    /// A film watched into its credits belongs to Watch History. A series stays in Continue Watching for its next episode.
+    var isFinished: Bool {
+        guard !item.isTV, let watchedSeconds, let durationSeconds, durationSeconds >= 60 else { return false }
+        return watchedSeconds >= durationSeconds * 0.9
+    }
+
     var resumePoint: Double? {
-        guard let watchedSeconds, watchedSeconds > 30 else { return nil }
+        guard !isFinished, let watchedSeconds, watchedSeconds > 30 else { return nil }
         if let durationSeconds, watchedSeconds > durationSeconds * 0.95 { return nil }
         return watchedSeconds
     }
@@ -647,8 +653,8 @@ final class WatchLyStore: ObservableObject {
         continueWatching.removeAll { $0.id == key }
         continueWatching.insert(entry, at: 0)
         syncMeta.progressRemovedAt.removeValue(forKey: key)
-        if continueWatching.count > 20 {
-            continueWatching = Array(continueWatching.prefix(20))
+        if continueWatching.count > 100 {
+            continueWatching = Array(continueWatching.prefix(100))
         }
         saveHistory()
         saveSyncMeta()
@@ -668,12 +674,13 @@ final class WatchLyStore: ObservableObject {
         onLocalChange?()
     }
 
-    func clearContinueWatching() {
+    /// Clears either what is still being watched or the finished films, never both.
+    func clearContinueWatching(finished: Bool = false) {
         let now = Date()
-        for entry in continueWatching {
+        for entry in continueWatching where entry.isFinished == finished {
             syncMeta.progressRemovedAt[entry.id] = now
         }
-        continueWatching.removeAll()
+        continueWatching.removeAll { $0.isFinished == finished }
         saveHistory()
         saveSyncMeta()
         onLocalChange?()
@@ -781,7 +788,7 @@ final class WatchLyStore: ObservableObject {
         }
 
         continueWatching = Array(
-            mergedActive.sorted { $0.lastWatched > $1.lastWatched }.prefix(20)
+            mergedActive.sorted { $0.lastWatched > $1.lastWatched }.prefix(100)
         )
         saveHistory()
         saveSyncMeta()
@@ -1610,6 +1617,22 @@ fileprivate struct WatchLyCloudProgressRow: Codable {
         case lastWatched = "last_watched"
         case isDeleted = "is_deleted"
     }
+
+    // The server refuses a batch whose rows have different keys, so an empty value is sent as null, not left out
+    func encode(to encoder: Encoder) throws {
+        var row = encoder.container(keyedBy: CodingKeys.self)
+        try row.encode(userId, forKey: .userId)
+        try row.encode(mediaKey, forKey: .mediaKey)
+        try row.encode(itemJson, forKey: .itemJson)
+        try row.encode(season, forKey: .season)
+        try row.encode(episode, forKey: .episode)
+        try row.encode(episodeTitle, forKey: .episodeTitle)
+        try row.encode(progress, forKey: .progress)
+        try row.encode(watchedSeconds, forKey: .watchedSeconds)
+        try row.encode(durationSeconds, forKey: .durationSeconds)
+        try row.encode(lastWatched, forKey: .lastWatched)
+        try row.encode(isDeleted, forKey: .isDeleted)
+    }
 }
 
 fileprivate struct WatchLyCloudLibraryRow: Codable {
@@ -1629,6 +1652,17 @@ fileprivate struct WatchLyCloudLibraryRow: Codable {
         case itemJson = "item_json"
         case updatedAt = "updated_at"
         case isDeleted = "is_deleted"
+    }
+
+    // The server refuses a batch whose rows have different keys, so an empty value is sent as null, not left out
+    func encode(to encoder: Encoder) throws {
+        var row = encoder.container(keyedBy: CodingKeys.self)
+        try row.encode(userId, forKey: .userId)
+        try row.encode(mediaKey, forKey: .mediaKey)
+        try row.encode(listType, forKey: .listType)
+        try row.encode(itemJson, forKey: .itemJson)
+        try row.encode(updatedAt, forKey: .updatedAt)
+        try row.encode(isDeleted, forKey: .isDeleted)
     }
 }
 

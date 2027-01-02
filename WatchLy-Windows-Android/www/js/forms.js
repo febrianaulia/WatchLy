@@ -112,8 +112,6 @@ export function openSettings({ onTokenChanged, onSignedIn }) {
   const account = h('div');
   const library = h('div.settings-library');
   const headline = h('div');
-  // Shows the title watched last, so Settings looks like the library it manages
-  const picture = h('img', { alt: '' });
   const syncSection = h('section', {}, h('h2', {}, 'Sync Across Devices'), account);
   const showAccount = () => {
     syncSection.hidden = sync.isSignedIn();
@@ -128,14 +126,15 @@ export function openSettings({ onTokenChanged, onSignedIn }) {
     ].filter(Boolean) : [h('p.secondary', {}, 'Sign in to sync your library.')]));
     account.replaceChildren(...(sync.isSignedIn() ? [] : [accountForm(onSignedIn)]));
   };
+  const opened = new Set();
+  const pictures = (name, items) => strip(items, opened.has(name), () => { opened[opened.has(name) ? 'delete' : 'add'](name); showLibrary(); });
   const showLibrary = () => {
     const watching = store.continueWatching().map((entry) => entry.item);
-    const cover = tmdb.image((watching[0] ?? store.myList()[0])?.backdrop_path, 'w1280');
-    picture.hidden = !cover;
-    if (cover) picture.src = cover;
+    const watched = store.watchHistory().map((entry) => entry.item);
     library.replaceChildren(...[
-      clearRow('Continue Watching', watching.length, 'Titles you start appear here', 'your watch history', store.clearProgress), strip(watching),
-      clearRow('My List', store.myList().length, 'Titles you save appear here', 'My List', store.clearMyList), strip(store.myList()),
+      clearRow('Continue Watching', watching.length, 'Titles you start appear here', 'Continue Watching', () => store.clearProgress()), pictures('watching', watching),
+      clearRow('Watch History', watched.length, 'Films you finish appear here', 'Watch History', () => store.clearProgress(true)), pictures('watched', watched),
+      clearRow('My List', store.myList().length, 'Titles you save appear here', 'My List', store.clearMyList), pictures('list', store.myList()),
     ].filter(Boolean));
   };
 
@@ -156,7 +155,7 @@ export function openSettings({ onTokenChanged, onSignedIn }) {
   }, '.quiet')));
   const layer = dialog('Settings', [
     h('div.title-close', {}, iconButton('close', 'Close', () => layer.close(), '.dark')),
-    h('header.settings-head', {}, picture, h('span.bookmark'), h('h1', {}, 'Settings'), headline),
+    h('header.settings-head', {}, h('div.settings-brand', {}, logoImage(40), wordmark()), h('h1', {}, 'Settings'), headline),
     h('section', {}, h('h2', {}, 'Your Library'), library),
     syncSection,
     h('section', {}, h('h2', {}, 'TMDB Catalog'), token),
@@ -164,12 +163,15 @@ export function openSettings({ onTokenChanged, onSignedIn }) {
   ], { className: '.sheet', onClose: () => { stopSync(); stopStore(); } });
 }
 
-/// The first titles of a list as artwork, with the number of those left out on the last one.
-function strip(items) {
+/// The first titles of a list as artwork. The last one says how many are left out, and opens the whole list.
+function strip(items, isOpen, toggle) {
   if (!items.length) return null;
-  const node = h('div.strip', { 'aria-hidden': 'true' }, items.slice(0, 3).map((item) => h('span', {}, artworkImage(item, { eager: true }))));
-  if (items.length > 3) node.lastChild.append(h('b', {}, `+${items.length - 2}`));
-  return node;
+  const picture = (item) => h('span', {}, artworkImage(item, { eager: true }));
+  const cells = (isOpen ? items : items.slice(0, 3)).map(picture);
+  if (!isOpen && items.length > 3) {
+    cells[2] = h('button', { type: 'button', 'aria-label': `Show all ${items.length} titles`, onclick: toggle }, cells[2].firstChild, h('b', {}, `+${items.length - 2}`));
+  }
+  return h('div', {}, h('div.strip', {}, cells), isOpen && items.length > 3 && button('Show less', toggle, '.quiet'));
 }
 
 const row = (title, detail, ...buttons) => h('div.row', {}, h('span', {}, h('b', {}, title), h('span.muted', {}, detail)), h('div.actions', {}, buttons));

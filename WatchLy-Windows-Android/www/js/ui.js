@@ -211,7 +211,7 @@ export function itemMenu(item, anchor, entry) {
     { title: store.isSaved(item) ? 'Remove from My List' : 'Add to My List', action: () => store.toggleSaved(item) },
     { title: store.isLiked(item) ? 'Remove Like' : 'Like', action: () => store.toggleLiked(item) },
   ];
-  if (entry) entries.push({ title: 'Remove from Continue Watching', action: () => store.removeProgress(item) });
+  if (entry) entries.push({ title: store.isFinished(entry) ? 'Remove from Watch History' : 'Remove from Continue Watching', action: () => store.removeProgress(item) });
   menu(anchor, entries, `Options for ${tmdb.titleOf(item)}`);
 }
 

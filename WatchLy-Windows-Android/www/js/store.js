@@ -1,7 +1,7 @@
 import { isTV, keyOf } from './tmdb.js';
 
 const DATA_KEY = 'watchly.library.v1';
-const HISTORY_LIMIT = 20;
+const HISTORY_LIMIT = 100;
 
 const empty = () => ({
   myList: [],
@@ -23,7 +23,10 @@ function load() {
 }
 
 function save(isLocalChange = true) {
-  localStorage.setItem(DATA_KEY, JSON.stringify(data));
+  const next = JSON.stringify(data);
+  // A sync that brought nothing new must not redraw the page, which would lose the place and the focus
+  if (!isLocalChange && next === localStorage.getItem(DATA_KEY)) return;
+  localStorage.setItem(DATA_KEY, next);
   listeners.forEach((listener) => listener(isLocalChange));
 }
 
@@ -32,7 +35,10 @@ export function onChange(listener) {
   return () => listeners.delete(listener);
 }
 export const myList = () => data.myList;
-export const continueWatching = () => data.continueWatching;
+/// A film watched into its credits belongs to Watch History. A series stays in Continue Watching for its next episode.
+export const isFinished = (entry) => !isTV(entry.item) && entry.durationSeconds >= 60 && entry.watchedSeconds >= entry.durationSeconds * 0.9;
+export const continueWatching = () => data.continueWatching.filter((entry) => !isFinished(entry));
+export const watchHistory = () => data.continueWatching.filter(isFinished);
 export const likeCount = () => data.likes.length;
 export const isSaved = (item) => data.myList.some((saved) => keyOf(saved) === keyOf(item));
 export const isLiked = (item) => data.likes.includes(keyOf(item));
@@ -91,9 +97,10 @@ export function removeProgress(item) {
   save();
 }
 
-export function clearProgress() {
-  for (const entry of data.continueWatching) data.meta.progressRemoved[keyOf(entry.item)] = Date.now();
-  data.continueWatching = [];
+/// Clears either what is still being watched or the finished films, never both.
+export function clearProgress(finished = false) {
+  for (const entry of finished ? watchHistory() : continueWatching()) data.meta.progressRemoved[keyOf(entry.item)] = Date.now();
+  data.continueWatching = finished ? continueWatching() : watchHistory();
   save();
 }
 

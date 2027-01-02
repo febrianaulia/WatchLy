@@ -99,6 +99,15 @@ struct ContentView: View {
             guard phase == .active, cloudSync.isSignedIn else { return }
             Task { await cloudSync.syncAll(tmdb: tmdb, store: store) }
         }
+        // Picks up what other devices did while this one stays open
+        .task(id: scenePhase == .background) {
+            while scenePhase != .background && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard !Task.isCancelled else { return }
+                // Its own task, so leaving the app does not cut a sync off half way
+                if cloudSync.isSignedIn { Task { await cloudSync.syncAll(tmdb: tmdb, store: store) } }
+            }
+        }
         .onChange(of: tmdb.token) { _, newToken in
             if !newToken.isEmpty && trending.isEmpty && !initialLoading {
                 Task { await loadAllInitialData() }
@@ -434,9 +443,16 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func continueWatching(_ entries: [WatchProgress], _ context: WatchLyCatalogContext) -> some View {
+    private func continueWatching(_ all: [WatchProgress], _ context: WatchLyCatalogContext) -> some View {
+        watching("Continue Watching", all.filter { !$0.isFinished }, context)
+        watching("Watch History", all.filter(\.isFinished), context)
+    }
+
+    @ViewBuilder
+    private func watching(_ title: String, _ entries: [WatchProgress], _ context: WatchLyCatalogContext) -> some View {
         if !entries.isEmpty {
             ContinueWatchingRail(
+                title: title,
                 entries: entries,
                 context: context,
                 onResume: { activePlayback = $0.playbackTarget },

@@ -130,9 +130,12 @@ function paged(fetchPage) {
 
 function watchingRow(type) {
   const holder = h('div.contents');
+  const row = (title, all) => {
+    const entries = all.filter((entry) => !type || tmdb.typeOf(entry.item) === type);
+    return entries.length ? rail(title, entries, { make: (entry) => card(entry.item, { entry }) }) : null;
+  };
   const update = () => {
-    const entries = store.continueWatching().filter((entry) => !type || tmdb.typeOf(entry.item) === type);
-    holder.replaceChildren(...(entries.length ? [rail('Continue Watching', entries, { make: (entry) => card(entry.item, { entry }) })] : []));
+    holder.replaceChildren(...[row('Continue Watching', store.continueWatching()), row('Watch History', store.watchHistory())].filter(Boolean));
   };
   live(holder, update);
   return holder;
@@ -349,3 +352,7 @@ playIntro();
 await sync.restore();
 start();
 sync.sync();
+// Picks up what other devices did: every minute while the app is on screen, and when it comes back to the front
+setInterval(() => document.visibilityState === 'visible' && sync.sync(), 60_000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync.refresh());
+window.addEventListener('focus', sync.refresh);
