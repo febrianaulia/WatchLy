@@ -608,18 +608,6 @@ private struct WatchLyWebView: UIViewRepresentable {
         HTMLInputElement.prototype.click = function () { allow(this); return click.apply(this, arguments); };
         """
         config.userContentController.addUserScript(WKUserScript(source: anyFile, injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        // VidFast shows its buttons as a finger lands, then its own tap handler hides them again about 0.3 s later.
-        // When a tap on hidden buttons leaves them hidden, a pointer movement brings them back.
-        let keepControls = """
-        if (location.hostname.startsWith('vidfast.')) {
-            const isHidden = () => { const row = document.querySelector('.vf-control-top'); return row && getComputedStyle(row).opacity < 0.5; };
-            addEventListener('pointerdown', ({ isTrusted, target }) => {
-                if (!isTrusted || target.tagName !== 'VIDEO' || !isHidden()) return;
-                setTimeout(() => { if (isHidden()) target.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 100 })); }, 700);
-            }, true);
-        }
-        """
-        config.userContentController.addUserScript(WKUserScript(source: keepControls, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsAirPlayForMediaPlayback = true
 

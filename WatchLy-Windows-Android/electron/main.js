@@ -52,7 +52,6 @@ ipcMain.handle('open-external', (_event, address) => {
   const url = new URL(address);
   if (url.protocol === 'https:' && EXTERNAL_HOSTS.includes(url.hostname)) return shell.openExternal(url.href);
 });
-ipcMain.on('player-script', (event) => { event.returnValue = fs.readFileSync(path.join(ROOT, 'js', 'vidfast-touch.js'), 'utf8'); });
 ipcMain.on('toggle-full-screen', () => window.setFullScreen(!window.isFullScreen()));
 
 // The video frame keeps mouse events to itself, so movement is read from the screen while something plays
@@ -81,7 +80,6 @@ function createWindow(playerFrame) {
     titleBarOverlay: TITLE_BAR,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      nodeIntegrationInSubFrames: true, // runs the preload in the video frame too, without giving it Node
       additionalArguments: [`--watchly-player-frame=${playerFrame}`, ...(testAPI ? [`--watchly-test-api=${testAPI}`] : [])],
     },
   });

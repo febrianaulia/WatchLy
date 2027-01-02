@@ -11,13 +11,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.Collections;
 
 public class MainActivity extends BridgeActivity {
 
@@ -33,7 +27,6 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Streams open advertising windows. With this on and no onCreateWindow handler, WebView drops them.
         bridge.getWebView().getSettings().setSupportMultipleWindows(true);
-        addPlayerScript();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -42,18 +35,6 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
-    }
-
-    /** Puts vidfast-touch.js into VidFast's page. Without it, or on an old WebView, the player just behaves as VidFast wrote it. */
-    private void addPlayerScript() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
-        try (InputStream file = getAssets().open("public/js/vidfast-touch.js")) {
-            ByteArrayOutputStream script = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            for (int count; (count = file.read(buffer)) > 0; ) script.write(buffer, 0, count);
-            WebViewCompat.addDocumentStartJavaScript(bridge.getWebView(), script.toString("UTF-8"), Collections.singleton("https://vidfast.vc"));
-        } catch (IOException ignored) {
-        }
     }
 
     /** The video frame keeps touches to itself, so the page is told about them here to show the player bar. */
