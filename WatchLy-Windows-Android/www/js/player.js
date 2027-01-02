@@ -1,6 +1,5 @@
 import * as tmdb from './tmdb.js';
 import * as store from './store.js';
-import { subtitleFile } from './sync.js';
 import { isAndroid, setPlaying, toggleFullScreen, onFullScreenChange, playerFrame, testAPI } from './platform.js';
 import { h, icon, iconButton, openLayer, wordmark, logoImage, button } from './ui.js';
 
@@ -36,7 +35,6 @@ export function play(item, chosen) {
   let startedAt = Date.now();
   let reported = null;
   let lastSaved = 0;
-  let loads = 0;
   let hideTimer;
   let silentTimer;
 
@@ -67,9 +65,7 @@ export function play(item, chosen) {
     reveal();
     const isTV = tmdb.isTV(item);
     const path = isTV ? `tv/${item.id}/${target.season}/${target.episode}` : `movie/${item.id}`;
-    // subtitles.js reads the part after #. A change there alone would not load the page again, so every load is numbered.
-    const subtitles = store.progressFor(item)?.subtitles;
-    frame.src = `${HOST}/${path}?${OPTIONS}${resumeAt ? `&startAt=${Math.floor(resumeAt)}` : ''}&load=${loads += 1}${subtitles ? `#watchly=${encodeURIComponent(subtitles)}` : ''}`;
+    frame.src = `${HOST}/${path}?${OPTIONS}${resumeAt ? `&startAt=${Math.floor(resumeAt)}` : ''}`;
     badge.textContent = isTV ? (target.episodeTitle ? `S${target.season}:E${target.episode} · ${target.episodeTitle}` : `Season ${target.season} · Episode ${target.episode}`) : '';
     next.hidden = !(isTV && total && target.episode < total);
     next.firstChild.textContent = `Next Episode (E${target.episode + 1})`;
@@ -107,12 +103,6 @@ export function play(item, chosen) {
       return;
     }
     if (!payload || typeof payload !== 'object') return;
-    if (payload.watchlySubtitles) return store.recordSubtitles(item, String(payload.watchlySubtitles));
-    if (payload.watchlySubtitleFile) return store.recordSubtitleFile(tmdb.keyOf(item), String(payload.watchlySubtitleFile));
-    if (payload.watchlySubtitleRequest) {
-      subtitleFile(item).then((file) => frame.contentWindow?.postMessage({ watchlySubtitleFile: file }, new URL(HOST).origin));
-      return;
-    }
     answered();
     const data = payload.data ?? payload;
     const time = data.currentTime ?? data.progress?.watched;

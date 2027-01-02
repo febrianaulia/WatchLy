@@ -79,25 +79,6 @@ export async function run() {
   const canSignIn = Boolean(one('.sheet input[type=email]').offsetParent);
   named('Sign In & Sync').click();
   await until('the account in Settings', () => sheet('tester@example.com'));
-  // The film was removed above, which also removes its file. Added again, the file travels: here, to the account, and back.
-  const [store, sync] = await Promise.all([import('./js/store.js'), import('./js/sync.js')]);
-  const film = { id: 7, title: 'File test', media_type: 'movie' };
-  const file = '{"id":"9","data":"xyz"}';
-  store.recordWatch({ item: film, season: 1, episode: 1 }, { progress: 0.3 });
-  store.recordSubtitles(film, '{"upload":{"id":"9"}}');
-  store.recordSubtitleFile('movie-7', file);
-  await until('the file to reach the account', () => store.pendingFiles().length === 0);
-  store.recordSubtitleFile('movie-7', null, true);
-  const fetched = await sync.subtitleFile(film);
-  store.removeProgress(film);
-  await until('the file to leave the account', () => store.pendingFiles().length === 0);
-  store.recordWatch({ item: film, season: 1, episode: 1 }, { progress: 0.3 });
-  store.recordSubtitles(film, '{"upload":{"id":"9"}}');
-  seen.subtitleFile = fetched === file && await sync.subtitleFile(film) === null && !store.continueWatching().some((entry) => !entry.item?.id);
-  store.removeProgress(film);
-  // What an older version records on meeting a file row must not be sent back over the file
-  store.mergeProgress([{ media_key: 'subtitles:movie-7', is_deleted: true, last_watched: new Date().toISOString() }], 'u');
-  seen.subtitleFile &&= !store.mergeProgress([], 'u').some((row) => row.media_key.startsWith('subtitles:'));
   const formIsGone = !one('.sheet input[type=email]');
   named('Sign Out').click();
   one('.dialog.small .button').click();

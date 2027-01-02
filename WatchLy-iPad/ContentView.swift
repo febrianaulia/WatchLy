@@ -112,12 +112,7 @@ struct ContentView: View {
         .fullScreenCover(item: $activePlayback) { target in
             WatchLyPlayerView(
                 target: target,
-                savedProgress: store.progressFor(target.item),
-                subtitleActions: WatchLySubtitleActions(
-                    save: { store.recordSubtitles($1, for: $0) },
-                    saveFile: { store.recordSubtitleFile($1, for: $0.key) },
-                    loadFile: { await cloudSync.subtitleFile(for: $0.key, in: store) }
-                )
+                savedProgress: store.progressFor(target.item)
             ) { recorded, progress, watchedSec, durationSec in
                 store.recordWatch(
                     recorded,

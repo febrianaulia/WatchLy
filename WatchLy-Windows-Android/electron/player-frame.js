@@ -10,10 +10,9 @@ const PAGE = `<!DOCTYPE html>
 <script>
   const frame = document.querySelector('iframe');
   const path = location.search.slice(1);
-  if (/^[/](tv|movie)[/]\\d+/.test(path)) frame.src = 'https://vidfast.vc' + path + location.hash;
+  if (/^[/](tv|movie)[/]\\d+/.test(path)) frame.src = 'https://vidfast.vc' + path;
   addEventListener('message', (event) => {
     if (event.source === frame.contentWindow) parent.postMessage(event.data, 'watchly://app');
-    else if (event.source === parent && event.origin === 'watchly://app') frame.contentWindow.postMessage(event.data, 'https://vidfast.vc');
   });
 </script>
 </html>`;

@@ -27,18 +27,10 @@ private enum VidfastMirror: String, CaseIterable, Identifiable {
     }
 }
 
-/// Where the player keeps the subtitle settings of a title and a subtitle file added by hand.
-struct WatchLySubtitleActions {
-    let save: (MediaItem, String) -> Void
-    let saveFile: (MediaItem, String) -> Void
-    let loadFile: (MediaItem) async -> String?
-}
-
 struct WatchLyPlayerView: View {
     let initialTarget: PlaybackTarget
     let savedProgress: WatchProgress?
     let onProgressUpdate: (PlaybackTarget, Double?, Double?, Double?) -> Void
-    let subtitleActions: WatchLySubtitleActions
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -55,12 +47,10 @@ struct WatchLyPlayerView: View {
     @State private var reportedProgress: Double?
     @State private var reportedWatchedSeconds: Double?
     @State private var reportedDurationSeconds: Double?
-    @State private var subtitles: String?
 
     init(
         target: PlaybackTarget,
         savedProgress: WatchProgress?,
-        subtitleActions: WatchLySubtitleActions,
         onProgressUpdate: @escaping (PlaybackTarget, Double?, Double?, Double?) -> Void
     ) {
         self.initialTarget = target
@@ -68,20 +58,17 @@ struct WatchLyPlayerView: View {
         let saved = savedProgress.flatMap { $0.season == target.season && $0.episode == target.episode ? $0 : nil }
         self.savedProgress = saved
         self.onProgressUpdate = onProgressUpdate
-        self.subtitleActions = subtitleActions
         self._currentTarget = State(initialValue: target)
-        self._subtitles = State(initialValue: savedProgress?.subtitles)
-        self._stream = State(initialValue: Stream(target: target, startAt: saved?.resumePoint, subtitles: savedProgress?.subtitles))
+        self._stream = State(initialValue: Stream(target: target, startAt: saved?.resumePoint))
     }
 
     private struct Stream {
         let target: PlaybackTarget
         let startAt: Double?
-        let subtitles: String?
     }
 
     private var activeURL: URL? {
-        stream.target.vidfastURL(host: selectedMirror.rawValue, startAt: stream.startAt, subtitles: stream.subtitles)
+        stream.target.vidfastURL(host: selectedMirror.rawValue, startAt: stream.startAt)
     }
 
     private var hudVisible: Bool {
@@ -133,18 +120,6 @@ struct WatchLyPlayerView: View {
                             reportedWatchedSeconds = currentTime
                             reportedDurationSeconds = duration
                             onProgressUpdate(currentTarget, ratio, currentTime, duration)
-                        }
-                    },
-                    onSubtitles: { message in
-                        let item = currentTarget.item
-                        switch message {
-                        case .settings(let changed):
-                            subtitles = changed
-                            subtitleActions.save(item, changed)
-                        case .file(let file):
-                            subtitleActions.saveFile(item, file)
-                        case .request(let answer):
-                            Task { answer(await subtitleActions.loadFile(item)) }
                         }
                     }
                 )
@@ -219,12 +194,12 @@ struct WatchLyPlayerView: View {
                             if reduceMotion {
                                 isBooting = true
                                 currentTarget = nextTarget
-                                stream = Stream(target: nextTarget, startAt: nil, subtitles: subtitles)
+                                stream = Stream(target: nextTarget, startAt: nil)
                             } else {
                                 withAnimation(.easeInOut(duration: 0.2)) {
                                     isBooting = true
                                     currentTarget = nextTarget
-                                    stream = Stream(target: nextTarget, startAt: nil, subtitles: subtitles)
+                                    stream = Stream(target: nextTarget, startAt: nil)
                                 }
                             }
                             sessionStart = Date()
@@ -361,7 +336,7 @@ struct WatchLyPlayerView: View {
     }
 
     private func reloadStream() {
-        stream = Stream(target: currentTarget, startAt: reportedWatchedSeconds ?? stream.startAt, subtitles: subtitles)
+        stream = Stream(target: currentTarget, startAt: reportedWatchedSeconds ?? stream.startAt)
         loadErrorMessage = nil
         isBooting = true
         reloadNonce += 1
@@ -370,7 +345,7 @@ struct WatchLyPlayerView: View {
 
     private func switchMirror(to mirror: VidfastMirror) {
         selectedMirror = mirror
-        stream = Stream(target: currentTarget, startAt: reportedWatchedSeconds ?? stream.startAt, subtitles: subtitles)
+        stream = Stream(target: currentTarget, startAt: reportedWatchedSeconds ?? stream.startAt)
         loadErrorMessage = nil
         isBooting = true
         reloadNonce += 1
@@ -432,7 +407,7 @@ struct WatchLyStreamPreload: View {
 
     private var wanted: URL? {
         let saved = savedProgress.flatMap { $0.season == target.season && $0.episode == target.episode ? $0 : nil }
-        return target.vidfastURL(host: VidfastMirror.vc.rawValue, startAt: saved?.resumePoint, subtitles: savedProgress?.subtitles)
+        return target.vidfastURL(host: VidfastMirror.vc.rawValue, startAt: saved?.resumePoint)
     }
 
     var body: some View {
@@ -459,7 +434,7 @@ private struct StreamPreloadHost: UIViewRepresentable {
     let url: URL
 
     func makeCoordinator() -> WatchLyWebView.Coordinator {
-        WatchLyWebView.Coordinator(onLoaded: {}, onLoadFailed: { _ in }, onProgressSignal: { _, _, _, _ in }, onSubtitles: { _ in })
+        WatchLyWebView.Coordinator(onLoaded: {}, onLoadFailed: { _ in }, onProgressSignal: { _, _, _, _ in })
     }
 
     func makeUIView(context: Context) -> UIView {
@@ -509,13 +484,6 @@ private enum VidfastPage {
     static let messageName = "watchlyPlayer"
     static let baseURL = URL(string: "https://localhost/")!
 
-    /// What subtitles.js sends from inside the video frame
-    enum SubtitleMessage {
-        case settings(String)
-        case file(String)
-        case request(answer: (String?) -> Void)
-    }
-
     static func html(for url: URL) -> String {
         let source = url.absoluteString.replacingOccurrences(of: "&", with: "&amp;")
         return """
@@ -533,9 +501,6 @@ private enum VidfastPage {
             if (source !== frame.contentWindow) return;
             try { if (typeof data === 'string') data = JSON.parse(data); } catch { return; }
             if (!data || typeof data !== 'object') return;
-            if (data.watchlySubtitles) return send({ subtitles: String(data.watchlySubtitles) });
-            if (data.watchlySubtitleFile) return send({ subtitleFile: String(data.watchlySubtitleFile) });
-            if (data.watchlySubtitleRequest) return send({ subtitleRequest: true });
             if (!hasAnswered) {
                 hasAnswered = true;
                 clearTimeout(silence);
@@ -596,7 +561,6 @@ private struct WatchLyWebView: UIViewRepresentable {
     let onLoadFailed: (String) -> Void
     let onScreenInteraction: () -> Void
     let onProgressSignal: (Double, Double, Int?, Int?) -> Void
-    let onSubtitles: (VidfastPage.SubtitleMessage) -> Void
 
     func makeCoordinator() -> Coordinator {
         if let ready = StreamPreload.take(url) {
@@ -604,14 +568,12 @@ private struct WatchLyWebView: UIViewRepresentable {
             ready.coordinator.onLoaded = onLoaded
             ready.coordinator.onLoadFailed = onLoadFailed
             ready.coordinator.onProgressSignal = onProgressSignal
-            ready.coordinator.onSubtitles = onSubtitles
             return ready.coordinator
         }
         return Coordinator(
             onLoaded: onLoaded,
             onLoadFailed: onLoadFailed,
-            onProgressSignal: onProgressSignal,
-            onSubtitles: onSubtitles
+            onProgressSignal: onProgressSignal
         )
     }
 
@@ -642,9 +604,6 @@ private struct WatchLyWebView: UIViewRepresentable {
         config.allowsAirPlayForMediaPlayback = true
 
         config.userContentController.add(coordinator, name: VidfastPage.messageName)
-        if let script = NSDataAsset(name: "SubtitleMemory").flatMap({ String(data: $0.data, encoding: .utf8) }) {
-            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        }
 
         // Keep native WebKit User-Agent and avoid extra gesture recognizers on WKWebView so HTML5 Play works cleanly
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -664,7 +623,6 @@ private struct WatchLyWebView: UIViewRepresentable {
         context.coordinator.onLoaded = onLoaded
         context.coordinator.onLoadFailed = onLoadFailed
         context.coordinator.onProgressSignal = onProgressSignal
-        context.coordinator.onSubtitles = onSubtitles
 
         if context.coordinator.lastRequestedURL != url || context.coordinator.lastReloadNonce != reloadNonce {
             context.coordinator.lastRequestedURL = url
@@ -689,7 +647,6 @@ private struct WatchLyWebView: UIViewRepresentable {
         var onLoaded: () -> Void
         var onLoadFailed: (String) -> Void
         var onProgressSignal: (Double, Double, Int?, Int?) -> Void
-        var onSubtitles: (VidfastPage.SubtitleMessage) -> Void
         var lastRequestedURL: URL?
         var lastReloadNonce: Int = 0
         var preloaded: TouchObservingWebContainer?
@@ -699,13 +656,11 @@ private struct WatchLyWebView: UIViewRepresentable {
         init(
             onLoaded: @escaping () -> Void,
             onLoadFailed: @escaping (String) -> Void,
-            onProgressSignal: @escaping (Double, Double, Int?, Int?) -> Void,
-            onSubtitles: @escaping (VidfastPage.SubtitleMessage) -> Void
+            onProgressSignal: @escaping (Double, Double, Int?, Int?) -> Void
         ) {
             self.onLoaded = onLoaded
             self.onLoadFailed = onLoadFailed
             self.onProgressSignal = onProgressSignal
-            self.onSubtitles = onSubtitles
         }
 
         // Ads try to replace the page. Only the page the app wrote itself may load in the main frame.
@@ -759,26 +714,6 @@ private struct WatchLyWebView: UIViewRepresentable {
                         self.hasFailed = true
                         self.onLoadFailed("The player did not answer. Check your connection, or switch servers.")
                     }
-                }
-                return
-            }
-            if let subtitles = dict["subtitles"] as? String {
-                DispatchQueue.main.async { self.onSubtitles(.settings(subtitles)) }
-                return
-            }
-            if let file = dict["subtitleFile"] as? String {
-                DispatchQueue.main.async { self.onSubtitles(.file(file)) }
-                return
-            }
-            if dict["subtitleRequest"] != nil {
-                let webView = message.webView
-                DispatchQueue.main.async {
-                    self.onSubtitles(.request { file in
-                        webView?.callAsyncJavaScript(
-                            "frame.contentWindow.postMessage({ watchlySubtitleFile: file }, 'https://vidfast.vc')",
-                            arguments: ["file": file ?? NSNull()], in: nil, in: .page
-                        )
-                    })
                 }
                 return
             }
