@@ -2,7 +2,7 @@ import * as tmdb from './tmdb.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { VERSION, deviceName, requirement, openExternal } from './platform.js';
-import { h, icon, dialog, confirmDialog, button, iconButton, wordmark, logoImage } from './ui.js';
+import { h, icon, dialog, confirmDialog, button, iconButton, wordmark, logoImage, artworkImage } from './ui.js';
 
 const TOKEN_PAGE = 'https://www.themoviedb.org/settings/api';
 const REPOSITORY = 'https://github.com/febrianaulia/WatchLy';
@@ -110,21 +110,34 @@ export function onboarding(onReady) {
 
 export function openSettings({ onTokenChanged, onSignedIn }) {
   const account = h('div');
-  const library = h('div');
+  const library = h('div.settings-library');
+  const headline = h('div');
+  // Shows the title watched last, so Settings looks like the library it manages
+  const picture = h('img', { alt: '' });
+  const syncSection = h('section', {}, h('h2', {}, 'Sync Across Devices'), account);
   const showAccount = () => {
+    syncSection.hidden = sync.isSignedIn();
     const { email, isSyncing, lastSynced, lastError } = sync.status();
-    account.replaceChildren(...(sync.isSignedIn() ? [
+    headline.replaceChildren(...(sync.isSignedIn() ? [
       row(email, isSyncing ? 'Syncing' : lastSynced ? `Synced at ${new Date(lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Signed in',
-        button('Sync Now', sync.sync, '.quiet'),
+        button('Sync Now', sync.sync),
         button('Sign Out', async () => {
           if (await confirmDialog({ title: 'Sign out?', message: 'WatchLy stops syncing on this device. Your library stays here.', action: 'Sign Out' })) sync.signOut();
         }, '.quiet')),
       lastError && h('p.error', { role: 'alert' }, lastError),
-    ].filter(Boolean) : [accountForm(onSignedIn)]));
+    ].filter(Boolean) : [h('p.secondary', {}, 'Sign in to sync your library.')]));
+    account.replaceChildren(...(sync.isSignedIn() ? [] : [accountForm(onSignedIn)]));
   };
-  const showLibrary = () => library.replaceChildren(
-    clearRow('Continue Watching', store.continueWatching().length, 'your watch history', store.clearProgress),
-    clearRow('My List', store.myList().length, 'My List', store.clearMyList));
+  const showLibrary = () => {
+    const watching = store.continueWatching().map((entry) => entry.item);
+    const cover = tmdb.image((watching[0] ?? store.myList()[0])?.backdrop_path, 'w1280');
+    picture.hidden = !cover;
+    if (cover) picture.src = cover;
+    library.replaceChildren(...[
+      clearRow('Continue Watching', watching.length, 'Titles you start appear here', 'your watch history', store.clearProgress), strip(watching),
+      clearRow('My List', store.myList().length, 'Titles you save appear here', 'My List', store.clearMyList), strip(store.myList()),
+    ].filter(Boolean));
+  };
 
   let wasSignedIn = null;
   const stopSync = sync.onChange(() => {
@@ -142,24 +155,33 @@ export function openSettings({ onTokenChanged, onSignedIn }) {
     token.querySelector('input').focus();
   }, '.quiet')));
   const layer = dialog('Settings', [
-    h('header.sheet-head', {}, h('h1', {}, 'Settings'), iconButton('close', 'Close', () => layer.close())),
-    h('section', {}, h('h2', {}, 'WatchLy Account & Sync'), account),
-    h('section', {}, h('h2', {}, 'TMDB Connection'), token),
-    h('section', {}, h('h2', {}, 'Library'), library),
+    h('div.title-close', {}, iconButton('close', 'Close', () => layer.close(), '.dark')),
+    h('header.settings-head', {}, picture, h('span.bookmark'), h('h1', {}, 'Settings'), headline),
+    h('section', {}, h('h2', {}, 'Your Library'), library),
+    syncSection,
+    h('section', {}, h('h2', {}, 'TMDB Catalog'), token),
     h('button.row-button', { type: 'button', onclick: openAbout }, h('span', {}, h('b', {}, 'About WatchLy'), h('span.muted', {}, `${deviceName} Edition, version ${VERSION}`)), icon('right')),
   ], { className: '.sheet', onClose: () => { stopSync(); stopStore(); } });
 }
 
+/// The first titles of a list as artwork, with the number of those left out on the last one.
+function strip(items) {
+  if (!items.length) return null;
+  const node = h('div.strip', { 'aria-hidden': 'true' }, items.slice(0, 3).map((item) => h('span', {}, artworkImage(item, { eager: true }))));
+  if (items.length > 3) node.lastChild.append(h('b', {}, `+${items.length - 2}`));
+  return node;
+}
+
 const row = (title, detail, ...buttons) => h('div.row', {}, h('span', {}, h('b', {}, title), h('span.muted', {}, detail)), h('div.actions', {}, buttons));
 
-function clearRow(title, count, place, clear) {
+function clearRow(title, count, emptyText, place, clear) {
   const amount = `${count} title${count === 1 ? '' : 's'}`;
   const clearButton = button('Clear', async () => {
     if (await confirmDialog({ title: `Clear ${title}?`, message: `This removes ${amount} from ${place}.`, action: 'Clear' })) clear();
   }, '.quiet');
   clearButton.disabled = count === 0;
   clearButton.setAttribute('aria-label', `Clear ${title}`);
-  return row(title, amount, clearButton);
+  return row(title, count ? amount : emptyText, clearButton);
 }
 
 export function openAbout() {

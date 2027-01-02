@@ -30,11 +30,13 @@ struct WatchLymacOSApp: App {
     // Owned here because both the main window and the About window read them
     @StateObject private var store = WatchLyStore()
     @StateObject private var cloudSync = WatchLyCloudSyncService()
+    @State private var showsIntro = true
 
     var body: some Scene {
         WindowGroup {
             ContentView(store: store, cloudSync: cloudSync)
                 .frame(minWidth: 980, minHeight: 640)
+                .overlay { if showsIntro { WatchLyIntro { showsIntro = false } } }
                 .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1380, height: 860)

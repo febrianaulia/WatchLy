@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 import CoreText
@@ -185,6 +186,115 @@ struct WatchLyBrandLockup: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(height: min(scaledWordmarkSize, fontSize * 1.45) * 0.78 * 1.44)
+    }
+}
+
+// MARK: - Opening
+
+/// Plays once when the app starts: the logo draws itself, and its bookmark lands on the hit of the sound at 0.86 s.
+struct WatchLyIntro: View {
+    let onEnd: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+    @State private var sound: AVAudioPlayer?
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation(paused: reduceMotion)) { context in
+                // With reduced motion the finished logo stands still
+                frame(at: reduceMotion ? 1.5 : context.date.timeIntervalSince(start), size: geo.size)
+            }
+        }
+        .ignoresSafeArea()
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onEnd)
+        .accessibilityHidden(true)
+        .task {
+            if !reduceMotion { playSound() }
+            start = Date()
+            try? await Task.sleep(for: .seconds(reduceMotion ? 0.9 : 2.16))
+            guard !Task.isCancelled else { return }
+            onEnd()
+        }
+        .onDisappear {
+            sound?.stop()
+            #if os(iOS)
+            // The video player expects the session as the system sets it up
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            try? AVAudioSession.sharedInstance().setCategory(.soloAmbient)
+            #endif
+        }
+    }
+
+    private func playSound() {
+        #if os(iOS)
+        // Follows the silent switch and leaves music from other apps playing
+        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        #endif
+        sound = NSDataAsset(name: "IntroSound").flatMap { try? AVAudioPlayer(data: $0.data) }
+        sound?.play()
+    }
+
+    private func frame(at time: Double, size: CGSize) -> some View {
+        func ramp(_ from: Double, _ to: Double) -> Double { min(1, max(0, (time - from) / (to - from))) }
+        func easeOut(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
+        func easeInOut(_ x: Double) -> Double { x * x * (3 - 2 * x) }
+
+        let isTall = size.height > size.width
+        // The mark is 90 by 74 units
+        let unit = size.width * (isTall ? 0.30 : 0.15) / 90
+        let wordHeight = 46 * 1.44 * unit
+        let wordWidth = wordHeight * 620 / 144
+        let gap = 24 * unit
+
+        let open = easeOut(ramp(0.10, 0.45))
+        let rise = easeOut(ramp(0.42, 0.72))
+        let settle = ramp(0.86, 1.2)
+        let ribbon = 74 * (pow(ramp(0.68, 0.86), 2.2) + 0.13 * sin(settle * .pi * 2) * exp(-3.2 * settle))
+        let nudge = 5 * sin(settle * .pi * 2.4) * exp(-4 * settle)
+        let glow = time < 0.86 ? 0.9 * pow(ramp(0.72, 0.86), 2) : 0.28 + 0.62 * exp(-5 * (time - 0.86))
+        let slide = easeInOut(ramp(0.96, 1.34))
+        let scale = 1 - (isTall ? 0.38 : 0.14) * slide + 0.02 * ramp(1.34, 1.9)
+
+        return ZStack {
+            WatchLyTheme.canvas
+            ZStack {
+                Ellipse()
+                    .fill(WatchLyTheme.accent.opacity(glow * 0.55))
+                    .frame(width: 150 * unit, height: 84 * unit)
+                    .blur(radius: 34 * unit)
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 9 * unit * min(1, rise + 0.1), style: .continuous)
+                        .fill(WatchLyTheme.brandCream)
+                        .frame(width: 90 * unit * open, height: max(1.6, 56 * rise) * unit)
+                        .position(x: 45 * unit, y: 28 * unit)
+                    BookmarkShape()
+                        .fill(WatchLyTheme.accent)
+                        .frame(width: 24 * unit, height: max(0, ribbon) * unit)
+                        .offset(x: 51 * unit)
+                }
+                .frame(width: 90 * unit, height: 74 * unit)
+                .offset(y: nudge * unit)
+                .overlay(alignment: .leading) {
+                    let word = Image("WatchLyWordmark").resizable()
+                    word
+                        .foregroundStyle(WatchLyTheme.brandCream)
+                        .background { word.foregroundStyle(WatchLyTheme.accent).blur(radius: 9 * unit) }
+                        .frame(width: wordWidth, height: wordHeight)
+                        .mask(alignment: .leading) {
+                            Rectangle()
+                                .frame(width: (wordWidth + 40 * unit) * easeInOut(ramp(1.02, 1.42)), height: wordHeight * 2)
+                                .offset(x: -20 * unit)
+                        }
+                        .offset(x: 90 * unit + gap, y: -9 * unit)
+                }
+                .offset(x: -(wordWidth + gap) / 2 * slide)
+                .scaleEffect(scale)
+            }
+            .opacity(1 - easeInOut(ramp(1.70, 1.90)))
+        }
+        .opacity(1 - easeInOut(ramp(1.84, 2.16)))
     }
 }
 

@@ -12,7 +12,7 @@ const EXTERNAL_HOSTS = ['www.youtube.com', 'www.themoviedb.org', 'github.com'];
 const testAPI = /^http:\/\/127\.0\.0\.1:\d+\/3$/.test(process.env.WATCHLY_TEST_API ?? '') ? process.env.WATCHLY_TEST_API : null;
 if (testAPI) app.setPath('userData', path.join(app.getPath('temp'), 'watchly-test'));
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'watchly', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'watchly', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let window;

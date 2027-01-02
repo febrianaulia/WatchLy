@@ -5,6 +5,7 @@ import { shelves, indonesian, anime } from './shelves.js';
 import { hero, stopHero } from './hero.js';
 import { play, isOpen as isPlayerOpen } from './player.js';
 import { isAndroid } from './platform.js';
+import { playIntro } from './intro.js';
 import { openTitle } from './detail.js';
 import { onboarding, openSettings } from './forms.js';
 import {
@@ -344,6 +345,7 @@ window.watchlyDesktop?.onBack(() => window.watchlyBack());
 window.watchlyDesktop?.onActivity(() => window.watchlyActivity());
 document.documentElement.classList.add(window.watchlyDesktop ? 'is-desktop' : isAndroid ? 'is-android' : 'is-browser');
 store.onChange((isLocalChange) => isLocalChange && sync.schedule());
+playIntro();
 await sync.restore();
 start();
 sync.sync();

@@ -454,7 +454,7 @@ private struct SettingsHairline: View {
     }
 }
 
-private struct ClearRow: View {
+private struct SettingsRow: View {
     let title: String
     let detail: String
     let spokenAction: String
@@ -478,6 +478,70 @@ private struct ClearRow: View {
                 .disabled(!isEnabled)
                 .accessibilityLabel(spokenAction)
         }
+    }
+}
+
+/// The logo's bookmark, as it hangs from the top edge of Settings and falls in the opening.
+struct BookmarkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.midX, y: max(rect.minY, rect.maxY - rect.width / 2)))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
+    }
+}
+
+/// The first few titles of a list as artwork, with the number of those left out on the last one.
+private struct ArtworkStrip: View {
+    let items: [MediaItem]
+    let tmdb: TMDBService
+    let width: CGFloat
+
+    var body: some View {
+        let slots = width >= 460 ? 4 : 3
+        let cell = max(0, (width - CGFloat(slots - 1) * 8) / CGFloat(slots))
+
+        HStack(spacing: 8) {
+            ForEach(Array(items.prefix(slots).enumerated()), id: \.element.key) { index, item in
+                CardArtwork(item: item, tmdb: tmdb, size: CGSize(width: cell, height: cell * 9 / 16))
+                    .overlay {
+                        if index == slots - 1, items.count > slots {
+                            Color.black.opacity(0.85)
+                            Text("+\(items.count - slots + 1)")
+                                .watchLyFont(size: 20, weight: .bold, relativeTo: .title3)
+                                .foregroundStyle(WatchLyTheme.textPrimary)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.chip, style: .continuous))
+            }
+        }
+        // The row above already says what the list is and how long it is
+        .accessibilityHidden(true)
+    }
+}
+
+private struct SheetCloseButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .frame(width: 34, height: 34)
+                .background(WatchLyTheme.surfaceElevated, in: Circle())
+                .frame(width: WatchLyTheme.minTapTarget, height: WatchLyTheme.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(WatchLyControlStyle(cornerRadius: 22))
+        .accessibilityLabel(label)
+        .keyboardShortcut(.cancelAction)
+        .padding(10)
     }
 }
 
@@ -506,7 +570,7 @@ private struct AccountSection: View {
     }
 
     var body: some View {
-        SettingsSection(title: "WatchLy Account & Sync", status: cloudSync.isSignedIn ? "Signed In" : nil) {
+        VStack(alignment: .leading, spacing: 16) {
             if let email = cloudSync.signedInEmail {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: email)
@@ -514,7 +578,7 @@ private struct AccountSection: View {
                         .foregroundStyle(WatchLyTheme.textPrimary)
                     Text(syncStatusText)
                         .watchLyFont(size: 13.5, relativeTo: .footnote)
-                        .foregroundStyle(cloudSync.syncError != nil ? WatchLyTheme.accentText : WatchLyTheme.textMuted)
+                        .foregroundStyle(cloudSync.syncError != nil ? WatchLyTheme.accentText : WatchLyTheme.textSecondary)
                 }
 
                 HStack(spacing: 10) {
@@ -560,6 +624,7 @@ struct WatchLySettingsView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var tokenDraft = ""
+    @State private var replacesToken = false
     @State private var saving = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
@@ -570,43 +635,36 @@ struct WatchLySettingsView: View {
     @State private var cacheSizeLabel = "Calculating..."
     @State private var clearingCache = false
 
+    private let inset: CGFloat = 20
+
     private var canSave: Bool {
         !saving && !tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Settings")
-                    .watchLyFont(size: 22, weight: .bold, relativeTo: .title2)
-                    .foregroundStyle(WatchLyTheme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                WatchLyActionButton(title: "Done", isPrimary: false, fontSize: 15) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            .overlay(alignment: .bottom) { SettingsHairline() }
-
+        GeometryReader { geo in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    AccountSection(tmdb: tmdb, store: store, cloudSync: cloudSync) {
-                        tokenDraft = tmdb.token
-                        onTokenUpdated()
+                    header
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        librarySection(width: geo.size.width - inset * 2)
+                        if !cloudSync.isSignedIn {
+                            SettingsSection(title: "Sync Across Devices") { account }
+                        }
+                        tokenSection
+                        storageSection
+                        aboutRow
                     }
-                    tokenSection
-                    librarySection
-                    aboutRow
+                    .padding(.horizontal, inset)
                 }
-                .padding(.horizontal, 20)
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .overlay(alignment: .topTrailing) { SheetCloseButton(label: "Close Settings") { dismiss() } }
         .background(WatchLyTheme.surface.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .presentationDetents([.large])
-        .onAppear { tokenDraft = tmdb.token }
         .task {
             cacheSizeLabel = await WatchLyStorageManager.formattedDiskCacheSize()
         }
@@ -648,56 +706,137 @@ struct WatchLySettingsView: View {
         "\(count) \(count == 1 ? "title" : "titles")"
     }
 
-    private var tokenSection: some View {
-        SettingsSection(title: "TMDB Connection", status: tmdb.token.isEmpty ? nil : "Connected") {
-            FormField(
-                label: "TMDB Read Access Token",
-                prompt: "Paste your token (v4)",
-                text: $tokenDraft,
-                isSecure: true
-            ) {
-                if canSave { Task { await verifyAndSave() } }
-            }
+    private var account: some View {
+        AccountSection(tmdb: tmdb, store: store, cloudSync: cloudSync, onSyncedTokenChanged: onTokenUpdated)
+    }
 
-            if !tmdb.token.isEmpty {
-                FormNote(text: tmdb.isStoredInKeychain
-                    ? "Saved in Apple Keychain on this \(WatchLyTheme.deviceName)."
-                    : "Saved locally on this \(WatchLyTheme.deviceName).")
-            }
-            if let statusMessage {
-                FormNotice(text: statusMessage, isError: statusIsError)
-            }
+    /// Opens on the title watched last, so Settings looks like the library it manages.
+    private var header: some View {
+        let item = store.continueWatching.first?.item ?? store.myList.first
 
-            VStack(alignment: .leading, spacing: 4) {
-                WatchLyActionButton(title: saving ? "Verifying..." : "Save & Connect", isBusy: saving) {
-                    Task { await verifyAndSave() }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Settings")
+                .watchLyFont(size: 32, weight: .bold, relativeTo: .largeTitle)
+                .foregroundStyle(WatchLyTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if cloudSync.isSignedIn {
+                account
+            } else {
+                Text("Sign in to sync your library.")
+                    .watchLyFont(size: 15, relativeTo: .subheadline)
+                    .foregroundStyle(WatchLyTheme.textSecondary)
+            }
+        }
+        .padding(.horizontal, inset)
+        .padding(.top, 128)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            WatchLyTheme.surfaceElevated
+                .overlay(alignment: .top) {
+                    CachedImage(url: item?.backdropURL ?? item?.posterURL, placeholder: { Color.clear }, failure: { Color.clear })
                 }
-                .disabled(!canSave)
-                TokenPageLink()
-            }
+                .overlay {
+                    // Dark enough under the text for 4.5:1 on a white picture
+                    LinearGradient(
+                        stops: [
+                            .init(color: WatchLyTheme.surface.opacity(0.3), location: 0),
+                            .init(color: WatchLyTheme.surface.opacity(0.88), location: 0.48),
+                            .init(color: WatchLyTheme.surface, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .clipped()
+                .accessibilityHidden(true)
+        }
+        .overlay(alignment: .topLeading) {
+            BookmarkShape()
+                .fill(WatchLyTheme.accent)
+                .frame(width: 24, height: 64)
+                .padding(.leading, inset)
+                .accessibilityHidden(true)
         }
     }
 
-    private var librarySection: some View {
-        SettingsSection(title: "Library & Playback") {
-            ClearRow(
+    private func librarySection(width: CGFloat) -> some View {
+        SettingsSection(title: "Your Library") {
+            SettingsRow(
                 title: "Continue Watching",
-                detail: "\(titleCount(store.continueWatching.count)) in history",
+                detail: store.continueWatching.isEmpty ? "Titles you start appear here" : titleCount(store.continueWatching.count),
                 spokenAction: "Clear Continue Watching history",
                 isEnabled: !store.continueWatching.isEmpty
             ) {
                 confirmClearHistory = true
             }
-            ClearRow(
+            if !store.continueWatching.isEmpty {
+                ArtworkStrip(items: store.continueWatching.map(\.item), tmdb: tmdb, width: width)
+                    .padding(.bottom, 10)
+            }
+            SettingsRow(
                 title: "My List",
-                detail: "\(titleCount(store.myList.count)) saved",
+                detail: store.myList.isEmpty ? "Titles you save appear here" : titleCount(store.myList.count),
                 spokenAction: "Clear My List",
                 isEnabled: !store.myList.isEmpty
             ) {
                 confirmClearMyList = true
             }
-            ClearRow(
-                title: "Cache & Storage",
+            if !store.myList.isEmpty {
+                ArtworkStrip(items: store.myList, tmdb: tmdb, width: width)
+            }
+        }
+    }
+
+    private var tokenSection: some View {
+        SettingsSection(title: "TMDB Catalog", status: tmdb.token.isEmpty ? nil : "Connected") {
+            if tmdb.token.isEmpty || replacesToken {
+                FormField(
+                    label: "TMDB Read Access Token",
+                    prompt: "Paste your token (v4)",
+                    text: $tokenDraft,
+                    isSecure: true
+                ) {
+                    if canSave { Task { await verifyAndSave() } }
+                }
+                if let statusMessage {
+                    FormNotice(text: statusMessage, isError: statusIsError)
+                }
+                HStack(spacing: 10) {
+                    WatchLyActionButton(title: saving ? "Verifying..." : "Save & Connect", isBusy: saving) {
+                        Task { await verifyAndSave() }
+                    }
+                    .disabled(!canSave)
+                    if !tmdb.token.isEmpty {
+                        WatchLyActionButton(title: "Cancel", isPrimary: false) {
+                            tokenDraft = ""
+                            statusMessage = nil
+                            replacesToken = false
+                        }
+                        .disabled(saving)
+                    }
+                }
+                TokenPageLink()
+            } else {
+                SettingsRow(
+                    title: "Read Access Token",
+                    detail: tmdb.isStoredInKeychain
+                        ? "Saved in Apple Keychain on this \(WatchLyTheme.deviceName)."
+                        : "Saved on this \(WatchLyTheme.deviceName).",
+                    spokenAction: "Replace the TMDB token",
+                    buttonTitle: "Replace",
+                    isEnabled: true
+                ) {
+                    replacesToken = true
+                }
+            }
+        }
+    }
+
+    private var storageSection: some View {
+        SettingsSection(title: "Storage") {
+            SettingsRow(
+                title: "Cached Posters",
                 detail: clearingCache ? "Clearing cache..." : cacheSizeLabel,
                 spokenAction: "Clear cached posters and temporary player data",
                 buttonTitle: clearingCache ? "Clearing" : "Clear",
@@ -716,7 +855,7 @@ struct WatchLySettingsView: View {
                 WatchLyBrandLockup(iconSize: 34, fontSize: 16)
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text("\(WatchLyTheme.editionLabel), version 1.25")
+                    Text("\(WatchLyTheme.editionLabel), version 1.26")
                         .foregroundStyle(WatchLyTheme.textSecondary)
                     Text("© 2026 Febrian Aulia")
                         .foregroundStyle(WatchLyTheme.textMuted)
@@ -732,7 +871,7 @@ struct WatchLySettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(WatchLyControlStyle())
-        .accessibilityLabel("About WatchLy, \(WatchLyTheme.editionLabel), version 1.25")
+        .accessibilityLabel("About WatchLy, \(WatchLyTheme.editionLabel), version 1.26")
     }
 
     private func verifyAndSave() async {
@@ -798,26 +937,10 @@ struct WatchLyAboutView: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .top) { SettingsHairline() }
         }
-        .overlay(alignment: .topTrailing) { closeButton }
+        .overlay(alignment: .topTrailing) { SheetCloseButton(label: "Close About") { dismiss() } }
         .background(WatchLyTheme.canvas.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .presentationDetents([.large])
-    }
-
-    private var closeButton: some View {
-        Button { dismiss() } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(WatchLyTheme.textPrimary)
-                .frame(width: 34, height: 34)
-                .background(WatchLyTheme.surfaceElevated, in: Circle())
-                .frame(width: WatchLyTheme.minTapTarget, height: WatchLyTheme.minTapTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(WatchLyControlStyle(cornerRadius: 22))
-        .accessibilityLabel("Close About")
-        .keyboardShortcut(.cancelAction)
-        .padding(10)
     }
 
     private var identity: some View {
@@ -825,7 +948,7 @@ struct WatchLyAboutView: View {
             WatchLyBrandLockup(iconSize: 78, showWordmark: false)
             WatchLyBrandLockup(fontSize: 24, showIcon: false)
                 .padding(.top, 12)
-            Text("WatchLy for \(WatchLyTheme.deviceName), version 1.25")
+            Text("WatchLy for \(WatchLyTheme.deviceName), version 1.26")
                 .watchLyFont(size: 15, weight: .semibold, relativeTo: .subheadline)
                 .foregroundStyle(WatchLyTheme.textPrimary)
                 .padding(.top, 8)

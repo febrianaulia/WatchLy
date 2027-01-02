@@ -73,10 +73,22 @@ export async function run() {
   seen.cleared = !one('.watching');
 
   one('.nav .icon-button:last-child').click();
+  const sheet = (text) => one('.settings-head').textContent.includes(text);
+  one('.sheet input[type=email]').value = 'tester@example.com';
+  one('.sheet input[type=password]').value = 'right';
+  const canSignIn = Boolean(one('.sheet input[type=email]').offsetParent);
+  named('Sign In & Sync').click();
+  await until('the account in Settings', () => sheet('tester@example.com'));
+  const formIsGone = !one('.sheet input[type=email]');
+  named('Sign Out').click();
+  one('.dialog.small .button').click();
+  await until('the sign-in form again', () => one('.sheet input[type=email]')?.offsetParent);
+  seen.account = canSignIn && formIsGone && !sheet('tester@example.com');
   one('.row-button').click();
   seen.dialogs = all('.dialog').length;
   key('Escape');
   key('Escape');
   seen.allClosed = !one('.dialog');
+  seen.introEnded = !one('.intro');
   return seen;
 }

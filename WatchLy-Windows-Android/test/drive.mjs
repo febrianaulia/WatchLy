@@ -71,6 +71,8 @@ export async function checkFlow(page, name) {
     'a film continues where it stopped': Number(seen.resumed.match(/startAt=(\d+)/)?.[1]) > 600,
     'watched time is saved': /^\d+ of 60m$/.test(seen.watched),
     'Continue Watching can be cleared': seen.cleared,
+    'Settings signs in and out': seen.account,
+    'the opening ends by itself': seen.introEnded,
     'Settings and About open and close': seen.dialogs === 2 && seen.allClosed,
     'no script errors': page.errors.length === 0,
   }).filter(([, passed]) => !passed).map(([check]) => check);
