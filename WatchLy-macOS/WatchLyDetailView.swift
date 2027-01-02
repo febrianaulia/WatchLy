@@ -123,6 +123,10 @@ struct WatchLyDetailView: View {
         }
         .frame(width: width)
         .background(WatchLyTheme.surface)
+        .background(alignment: .top) {
+            WatchLyStreamPreload(target: primaryTarget, savedProgress: savedProgress)
+                .frame(width: 320, height: 180)
+        }
         .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.chip, style: .continuous))
     }
 

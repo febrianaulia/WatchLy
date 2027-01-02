@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 import AppKit
 import WebKit
@@ -427,6 +428,87 @@ struct WatchLyPlayerView: View {
     }
 }
 
+// MARK: - Loading Ahead
+
+/// Loads the stream behind an open title window, so most of VidFast's waiting is over when Play is pressed.
+struct WatchLyStreamPreload: View {
+    let target: PlaybackTarget
+    let savedProgress: WatchProgress?
+    @State private var url: URL?
+
+    private var wanted: URL? {
+        let saved = savedProgress.flatMap { $0.season == target.season && $0.episode == target.episode ? $0 : nil }
+        return target.vidfastURL(host: VidfastMirror.vc.rawValue, startAt: saved?.resumePoint)
+    }
+
+    var body: some View {
+        ZStack {
+            if let url {
+                StreamPreloadHost(url: url).id(url)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: wanted) {
+            url = nil
+            // Windows opened and closed in passing should not reach VidFast
+            try? await Task.sleep(for: .seconds(0.6))
+            // A film left waiting can load over 200 MB, so mobile data, hotspots, and Low Data Mode are spared
+            let network = await NWPathMonitor().first { _ in true }
+            guard !Task.isCancelled, let network, !network.isExpensive, !network.isConstrained else { return }
+            url = wanted
+        }
+    }
+}
+
+private struct StreamPreloadHost: NSViewRepresentable {
+    let url: URL
+
+    func makeCoordinator() -> WatchLyMacWebView.Coordinator {
+        WatchLyMacWebView.Coordinator(onLoaded: {}, onLoadFailed: { _ in }, onRequestFullScreenChange: { _ in }, onProgressSignal: { _, _, _, _ in })
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let container = WatchLyMacWebView.makeContainer(url: url, coordinator: context.coordinator)
+        container.webView.takesKeys = false
+        let host = NSView()
+        container.frame = host.bounds
+        container.autoresizingMask = [.width, .height]
+        host.addSubview(container)
+        StreamPreload.waiting = StreamPreload(url: url, container: container, coordinator: context.coordinator)
+        return host
+    }
+
+    func updateNSView(_ host: NSView, context: Context) {}
+
+    static func dismantleNSView(_ host: NSView, coordinator: WatchLyMacWebView.Coordinator) {
+        // Play closes the title window and opens the player in one step; the player gets its chance to take the page first
+        DispatchQueue.main.async {
+            guard let waiting = StreamPreload.waiting, waiting.coordinator === coordinator else { return }
+            StreamPreload.waiting = nil
+            WatchLyMacWebView.tearDown(waiting.container)
+        }
+    }
+}
+
+@MainActor
+private struct StreamPreload {
+    static var waiting: StreamPreload?
+
+    let url: URL
+    let container: PointerObservingWebContainer
+    let coordinator: WatchLyMacWebView.Coordinator
+    let since = Date()
+
+    /// Hands over the page for this address. Stream links expire, so a page that waited long is not used.
+    static func take(_ url: URL) -> StreamPreload? {
+        guard let ready = waiting, ready.url == url, !ready.coordinator.hasFailed,
+              Date().timeIntervalSince(ready.since) < 600 else { return nil }
+        waiting = nil
+        return ready
+    }
+}
+
 // MARK: - Player Page
 
 /// VidFast reports the playback position only to a page that holds it in a frame, so the stream is opened inside this one.
@@ -468,13 +550,19 @@ private enum VidfastPage {
     }
 }
 
+/// A page that loads ahead stays out of the Tab order until it is the player.
+private final class PlayerWebView: WKWebView {
+    var takesKeys = true
+    override var acceptsFirstResponder: Bool { takesKeys && super.acceptsFirstResponder }
+}
+
 private final class PointerObservingWebContainer: NSView {
-    let webView: WKWebView
+    let webView: PlayerWebView
     var onPointerActivity: (() -> Void)?
     private var eventMonitor: Any?
     private var lastActivityTime: CFTimeInterval = 0
 
-    init(webView: WKWebView) {
+    init(webView: PlayerWebView) {
         self.webView = webView
         super.init(frame: .zero)
         wantsLayer = true
@@ -515,7 +603,7 @@ private final class PointerObservingWebContainer: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        window?.makeFirstResponder(webView)
+        if webView.takesKeys { window?.makeFirstResponder(webView) }
     }
 
     func tearDownMonitor() {
@@ -541,7 +629,15 @@ private struct WatchLyMacWebView: NSViewRepresentable {
     let onProgressSignal: (Double, Double, Int?, Int?) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(
+        if let ready = StreamPreload.take(url) {
+            ready.coordinator.preloaded = ready.container
+            ready.coordinator.onLoaded = onLoaded
+            ready.coordinator.onLoadFailed = onLoadFailed
+            ready.coordinator.onRequestFullScreenChange = onRequestFullScreenChange
+            ready.coordinator.onProgressSignal = onProgressSignal
+            return ready.coordinator
+        }
+        return Coordinator(
             onLoaded: onLoaded,
             onLoadFailed: onLoadFailed,
             onRequestFullScreenChange: onRequestFullScreenChange,
@@ -550,6 +646,25 @@ private struct WatchLyMacWebView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> PointerObservingWebContainer {
+        let coordinator = context.coordinator
+        let container: PointerObservingWebContainer
+        if let preloaded = coordinator.preloaded {
+            coordinator.preloaded = nil
+            container = preloaded
+            container.removeFromSuperview()
+            container.webView.takesKeys = true
+            if coordinator.hasAnswered {
+                DispatchQueue.main.async { coordinator.onLoaded() }
+            }
+        } else {
+            container = Self.makeContainer(url: url, coordinator: coordinator)
+        }
+        container.onPointerActivity = onPointerInteraction
+        coordinator.lastReloadNonce = reloadNonce
+        return container
+    }
+
+    static func makeContainer(url: URL, coordinator: Coordinator) -> PointerObservingWebContainer {
         let config = WKWebViewConfiguration()
         // Keep player ephemeral so stream segments never accumulate in disk CacheStorage
         config.websiteDataStore = .nonPersistent()
@@ -643,21 +758,17 @@ private struct WatchLyMacWebView: NSViewRepresentable {
         let fsScript = WKUserScript(source: fullscreenBridgeSource, injectionTime: .atDocumentStart, forMainFrameOnly: false)
         config.userContentController.addUserScript(fsScript)
 
-        config.userContentController.add(context.coordinator, name: VidfastPage.messageName)
-        config.userContentController.add(context.coordinator, name: "watchlyFullscreen")
+        config.userContentController.add(coordinator, name: VidfastPage.messageName)
+        config.userContentController.add(coordinator, name: "watchlyFullscreen")
 
         // Keep native macOS Safari WebKit User-Agent for desktop MSE/HLS compatibility
-        let webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = context.coordinator
-        webView.uiDelegate = context.coordinator
+        let webView = PlayerWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = coordinator
+        webView.uiDelegate = coordinator
         webView.setValue(false, forKey: "drawsBackground")
 
         let container = PointerObservingWebContainer(webView: webView)
-        container.onPointerActivity = onPointerInteraction
-
-        context.coordinator.lastRequestedURL = url
-        context.coordinator.lastReloadNonce = reloadNonce
-        context.coordinator.lastFullScreenState = isWindowFullScreen
+        coordinator.lastRequestedURL = url
         webView.loadHTMLString(VidfastPage.html(for: url), baseURL: VidfastPage.baseURL)
         return container
     }
@@ -683,6 +794,10 @@ private struct WatchLyMacWebView: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ container: PointerObservingWebContainer, coordinator: Coordinator) {
+        tearDown(container)
+    }
+
+    static func tearDown(_ container: PointerObservingWebContainer) {
         container.tearDownMonitor()
         container.webView.stopLoading()
         container.webView.loadHTMLString("", baseURL: nil)
@@ -700,6 +815,9 @@ private struct WatchLyMacWebView: NSViewRepresentable {
         var lastRequestedURL: URL?
         var lastReloadNonce: Int = 0
         var lastFullScreenState: Bool = false
+        var preloaded: PointerObservingWebContainer?
+        private(set) var hasAnswered = false
+        private(set) var hasFailed = false
 
         private let allowedMainHosts = [VidfastPage.baseURL.host ?? "localhost"]
 
@@ -730,6 +848,7 @@ private struct WatchLyMacWebView: NSViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             DispatchQueue.main.async {
+                self.hasFailed = true
                 self.onLoadFailed("The video player stopped unexpectedly. Reload the stream or switch servers.")
             }
         }
@@ -748,6 +867,7 @@ private struct WatchLyMacWebView: NSViewRepresentable {
                 ? "Could not load stream. Check your connection or switch servers."
                 : error.localizedDescription
             DispatchQueue.main.async {
+                self.hasFailed = true
                 self.onLoadFailed(message)
             }
         }
@@ -798,8 +918,10 @@ private struct WatchLyMacWebView: NSViewRepresentable {
             if let state = dict["state"] as? String {
                 DispatchQueue.main.async {
                     if state == "ready" {
+                        self.hasAnswered = true
                         self.onLoaded()
                     } else {
+                        self.hasFailed = true
                         self.onLoadFailed("The player did not answer. Check your connection, or switch servers.")
                     }
                 }

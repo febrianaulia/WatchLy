@@ -10,7 +10,7 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20iPadOS%20%7C%20iOS%20%7C%20Windows%20%7C%20Android-0A84FF?style=for-the-badge)](#one-look-on-every-device)
 [![Swift](https://img.shields.io/badge/Swift-5-F05138?style=for-the-badge&logo=swift&logoColor=white)](#inside-the-code)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](./LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.4.0)
+[![Release](https://img.shields.io/badge/Release-v1.4.1-E50914?style=for-the-badge&logo=github)](https://github.com/febrianaulia/WatchLy/releases/tag/v1.4.1)
 
 [Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Build](#build-from-source) · [Sync](#sync-between-devices) · [Troubleshooting](#troubleshooting)
 
@@ -104,6 +104,7 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 **Watch**
 - Continue Watching remembers the title, the episode, and how far you got.
 - The player is full screen, hides its controls after a few seconds, and offers the next episode. On phones it turns to landscape by itself.
+- On Mac, iPad, and iPhone a film starts loading while its title window is open, so Play responds sooner. This can use over 200 MB even if you do not watch, so it only happens on Wi-Fi or a cable, never on mobile data, a hotspot, or Low Data Mode.
 - If a stream does not load, WatchLy says so and offers a reload or another server.
 
 **On every device**
@@ -125,7 +126,7 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 
 ## Install
 
-Download from [**Releases, v1.4.0**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.4.0). You also need a free TMDB token, [described below](#get-a-tmdb-token).
+Download from [**Releases, v1.4.1**](https://github.com/febrianaulia/WatchLy/releases/tag/v1.4.1). You also need a free TMDB token, [described below](#get-a-tmdb-token).
 
 | File | For | How |
 | :--- | :--- | :--- |

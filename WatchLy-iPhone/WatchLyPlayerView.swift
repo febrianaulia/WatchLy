@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 import UIKit
 import WebKit
@@ -406,6 +407,86 @@ struct WatchLyPlayerView: View {
     }
 }
 
+// MARK: - Loading Ahead
+
+/// Loads the stream behind an open title window, so most of VidFast's waiting is over when Play is pressed.
+struct WatchLyStreamPreload: View {
+    let target: PlaybackTarget
+    let savedProgress: WatchProgress?
+    @State private var url: URL?
+
+    private var wanted: URL? {
+        let saved = savedProgress.flatMap { $0.season == target.season && $0.episode == target.episode ? $0 : nil }
+        return target.vidfastURL(host: VidfastMirror.vc.rawValue, startAt: saved?.resumePoint)
+    }
+
+    var body: some View {
+        ZStack {
+            if let url {
+                StreamPreloadHost(url: url).id(url)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: wanted) {
+            url = nil
+            // Windows opened and closed in passing should not reach VidFast
+            try? await Task.sleep(for: .seconds(0.6))
+            // A film left waiting can load over 200 MB, so mobile data, hotspots, and Low Data Mode are spared
+            let network = await NWPathMonitor().first { _ in true }
+            guard !Task.isCancelled, let network, !network.isExpensive, !network.isConstrained else { return }
+            url = wanted
+        }
+    }
+}
+
+private struct StreamPreloadHost: UIViewRepresentable {
+    let url: URL
+
+    func makeCoordinator() -> WatchLyWebView.Coordinator {
+        WatchLyWebView.Coordinator(onLoaded: {}, onLoadFailed: { _ in }, onProgressSignal: { _, _, _, _ in })
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let container = WatchLyWebView.makeContainer(url: url, coordinator: context.coordinator)
+        let host = UIView()
+        container.frame = host.bounds
+        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.addSubview(container)
+        StreamPreload.waiting = StreamPreload(url: url, container: container, coordinator: context.coordinator)
+        return host
+    }
+
+    func updateUIView(_ host: UIView, context: Context) {}
+
+    static func dismantleUIView(_ host: UIView, coordinator: WatchLyWebView.Coordinator) {
+        // The player covers the screen a moment after the title window closes, and takes the page then
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            guard let waiting = StreamPreload.waiting, waiting.coordinator === coordinator else { return }
+            StreamPreload.waiting = nil
+            WatchLyWebView.tearDown(waiting.container)
+        }
+    }
+}
+
+@MainActor
+private struct StreamPreload {
+    static var waiting: StreamPreload?
+
+    let url: URL
+    let container: TouchObservingWebContainer
+    let coordinator: WatchLyWebView.Coordinator
+    let since = Date()
+
+    /// Hands over the page for this address. Stream links expire, so a page that waited long is not used.
+    static func take(_ url: URL) -> StreamPreload? {
+        guard let ready = waiting, ready.url == url, !ready.coordinator.hasFailed,
+              Date().timeIntervalSince(ready.since) < 600 else { return nil }
+        waiting = nil
+        return ready
+    }
+}
+
 // MARK: - Player Page
 
 /// VidFast reports the playback position only to a page that holds it in a frame, so the stream is opened inside this one.
@@ -492,7 +573,14 @@ private struct WatchLyWebView: UIViewRepresentable {
     let onProgressSignal: (Double, Double, Int?, Int?) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(
+        if let ready = StreamPreload.take(url) {
+            ready.coordinator.preloaded = ready.container
+            ready.coordinator.onLoaded = onLoaded
+            ready.coordinator.onLoadFailed = onLoadFailed
+            ready.coordinator.onProgressSignal = onProgressSignal
+            return ready.coordinator
+        }
+        return Coordinator(
             onLoaded: onLoaded,
             onLoadFailed: onLoadFailed,
             onProgressSignal: onProgressSignal
@@ -500,6 +588,24 @@ private struct WatchLyWebView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> TouchObservingWebContainer {
+        let coordinator = context.coordinator
+        let container: TouchObservingWebContainer
+        if let preloaded = coordinator.preloaded {
+            coordinator.preloaded = nil
+            container = preloaded
+            container.removeFromSuperview()
+            if coordinator.hasAnswered {
+                DispatchQueue.main.async { coordinator.onLoaded() }
+            }
+        } else {
+            container = Self.makeContainer(url: url, coordinator: coordinator)
+        }
+        container.onTouch = onScreenInteraction
+        coordinator.lastReloadNonce = reloadNonce
+        return container
+    }
+
+    static func makeContainer(url: URL, coordinator: Coordinator) -> TouchObservingWebContainer {
         let config = WKWebViewConfiguration()
         // Keep player ephemeral so stream segments never accumulate in disk CacheStorage
         config.websiteDataStore = .nonPersistent()
@@ -507,20 +613,17 @@ private struct WatchLyWebView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsAirPlayForMediaPlayback = true
 
-        config.userContentController.add(context.coordinator, name: VidfastPage.messageName)
+        config.userContentController.add(coordinator, name: VidfastPage.messageName)
 
         // Keep native WebKit User-Agent and avoid extra gesture recognizers on WKWebView so HTML5 Play works cleanly
         let webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = context.coordinator
+        webView.navigationDelegate = coordinator
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.isOpaque = false
         webView.backgroundColor = .black
 
         let container = TouchObservingWebContainer(webView: webView)
-        container.onTouch = onScreenInteraction
-
-        context.coordinator.lastRequestedURL = url
-        context.coordinator.lastReloadNonce = reloadNonce
+        coordinator.lastRequestedURL = url
         webView.loadHTMLString(VidfastPage.html(for: url), baseURL: VidfastPage.baseURL)
         return container
     }
@@ -539,6 +642,10 @@ private struct WatchLyWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ container: TouchObservingWebContainer, coordinator: Coordinator) {
+        tearDown(container)
+    }
+
+    static func tearDown(_ container: TouchObservingWebContainer) {
         container.webView.stopLoading()
         container.webView.loadHTMLString("", baseURL: nil)
         let dataStore = container.webView.configuration.websiteDataStore
@@ -552,6 +659,9 @@ private struct WatchLyWebView: UIViewRepresentable {
         var onProgressSignal: (Double, Double, Int?, Int?) -> Void
         var lastRequestedURL: URL?
         var lastReloadNonce: Int = 0
+        var preloaded: TouchObservingWebContainer?
+        private(set) var hasAnswered = false
+        private(set) var hasFailed = false
 
         init(
             onLoaded: @escaping () -> Void,
@@ -584,6 +694,7 @@ private struct WatchLyWebView: UIViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             DispatchQueue.main.async {
+                self.hasFailed = true
                 self.onLoadFailed("The video player stopped unexpectedly. Reload the stream or switch servers.")
             }
         }
@@ -597,6 +708,7 @@ private struct WatchLyWebView: UIViewRepresentable {
                 ? "Could not load stream. Check your connection or switch servers."
                 : error.localizedDescription
             DispatchQueue.main.async {
+                self.hasFailed = true
                 self.onLoadFailed(message)
             }
         }
@@ -606,8 +718,10 @@ private struct WatchLyWebView: UIViewRepresentable {
             if let state = dict["state"] as? String {
                 DispatchQueue.main.async {
                     if state == "ready" {
+                        self.hasAnswered = true
                         self.onLoaded()
                     } else {
+                        self.hasFailed = true
                         self.onLoadFailed("The player did not answer. Check your connection, or switch servers.")
                     }
                 }

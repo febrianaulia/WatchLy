@@ -129,6 +129,11 @@ struct WatchLyDetailView: View {
                 .padding(.bottom, 40)
         }
         .frame(width: width)
+        .background(WatchLyTheme.surface)
+        .background(alignment: .top) {
+            WatchLyStreamPreload(target: primaryTarget, savedProgress: savedProgress)
+                .frame(width: 320, height: 180)
+        }
     }
 
     private func window(proxy: ScrollViewProxy) -> some View {
@@ -140,6 +145,10 @@ struct WatchLyDetailView: View {
         }
         .frame(width: width)
         .background(WatchLyTheme.surface)
+        .background(alignment: .top) {
+            WatchLyStreamPreload(target: primaryTarget, savedProgress: savedProgress)
+                .frame(width: 320, height: 180)
+        }
         .clipShape(RoundedRectangle(cornerRadius: WatchLyRadius.chip, style: .continuous))
         .padding(.vertical, topMargin)
         .frame(maxWidth: .infinity, minHeight: viewport.height, alignment: .top)
