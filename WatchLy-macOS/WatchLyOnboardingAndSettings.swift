@@ -863,7 +863,7 @@ struct WatchLySettingsView: View {
             WatchLyBrandLockup(iconSize: 34, fontSize: 17)
             Spacer()
             VStack(alignment: .trailing, spacing: 3) {
-                Text("\(WatchLyTheme.editionLabel), version 1.29")
+                Text("\(WatchLyTheme.editionLabel), version 1.30")
                     .foregroundStyle(WatchLyTheme.textSecondary)
                 Text("© 2026 Febrian Aulia")
                     .foregroundStyle(WatchLyTheme.textMuted)
@@ -918,7 +918,7 @@ struct WatchLyAboutView: View {
             WatchLyBrandLockup(fontSize: 24, showIcon: false)
                 .padding(.top, 14)
 
-            Text("WatchLy for macOS, version 1.29")
+            Text("WatchLy for macOS, version 1.30")
                 .watchLyFont(size: 14, weight: .semibold, relativeTo: .subheadline)
                 .foregroundStyle(WatchLyTheme.textPrimary)
                 .padding(.top, 10)
