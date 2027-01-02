@@ -600,6 +600,14 @@ private struct WatchLyWebView: UIViewRepresentable {
         // Keep player ephemeral so stream segments never accumulate in disk CacheStorage
         config.websiteDataStore = .nonPersistent()
         config.allowsInlineMediaPlayback = true
+        // iOS has no type for .srt, so a file picker limited to subtitle types shows them greyed out
+        let anyFile = """
+        const allow = (input) => { if (input?.type === 'file') input.removeAttribute('accept'); };
+        addEventListener('click', (event) => allow(event.target), true);
+        const { click } = HTMLInputElement.prototype;
+        HTMLInputElement.prototype.click = function () { allow(this); return click.apply(this, arguments); };
+        """
+        config.userContentController.addUserScript(WKUserScript(source: anyFile, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsAirPlayForMediaPlayback = true
 
