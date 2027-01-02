@@ -799,6 +799,9 @@ private struct WatchLyMacWebView: NSViewRepresentable {
 
     static func tearDown(_ container: PointerObservingWebContainer) {
         container.tearDownMonitor()
+        // Blanking the page is not enough if the view outlives the player, and Picture in Picture has its own window
+        container.webView.pauseAllMediaPlayback()
+        container.webView.closeAllMediaPresentations()
         container.webView.stopLoading()
         container.webView.loadHTMLString("", baseURL: nil)
         let dataStore = container.webView.configuration.websiteDataStore
