@@ -132,12 +132,17 @@ export async function sync() {
   announce();
   try {
     const { userId, email, accessToken: bearer } = await freshSession();
-    const read = (table) => call(`rest/v1/${table}?user_id=eq.${userId}&select=*`, { method: 'GET', bearer }, `Could not read ${table}.`);
+    const read = (table, filter = '') => call(`rest/v1/${table}?user_id=eq.${userId}&select=*${filter}`, { method: 'GET', bearer }, `Could not read ${table}.`);
     const write = (table, rows, conflict) => rows.length && call(`rest/v1/${table}?on_conflict=${conflict}`,
       { body: rows, bearer, prefer: 'resolution=merge-duplicates,return=minimal' }, `Could not save ${table}.`);
 
     await syncToken((await read('watchly_profiles'))[0], userId, email, write);
-    await write('watchly_progress', store.mergeProgress(await read('watchly_progress'), userId), 'user_id,media_key');
+    await write('watchly_progress', store.mergeProgress(await read('watchly_progress', '&media_key=not.like.subtitles:*'), userId), 'user_id,media_key');
+    for (const key of store.pendingFiles()) {
+      const row = store.fileRow(userId, key);
+      await write('watchly_progress', [row], 'user_id,media_key');
+      if (store.fileFor(key) === row.episode_title) store.setPending(key, false);
+    }
     await write('watchly_library', store.mergeLibrary(await read('watchly_library'), userId), 'user_id,media_key,list_type');
     lastSynced = Date.now();
   } catch (error) {
@@ -145,6 +150,24 @@ export async function sync() {
   } finally {
     isSyncing = false;
     announce();
+  }
+}
+
+/// The file added by hand for this title: from this device, or from the account if the settings name a newer one.
+export async function subtitleFile(item) {
+  const key = tmdb.keyOf(item);
+  const wanted = JSON.parse(store.progressFor(item)?.subtitles ?? '{}').upload?.id;
+  const local = store.fileFor(key);
+  if (local && JSON.parse(local).id === wanted) return local;
+  if (!session) return null;
+  try {
+    const { userId, accessToken: bearer } = await freshSession();
+    const [row] = await call(`rest/v1/watchly_progress?user_id=eq.${userId}&media_key=eq.subtitles:${key}&select=*`, { method: 'GET', bearer }, 'Could not read the subtitle file.');
+    if (!row?.episode_title) return null;
+    store.recordSubtitleFile(key, row.episode_title, true);
+    return row.episode_title;
+  } catch {
+    return null;
   }
 }
 

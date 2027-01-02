@@ -114,7 +114,12 @@ struct ContentView: View {
         }) { target in
             WatchLyPlayerView(
                 target: target,
-                savedProgress: store.progressFor(target.item)
+                savedProgress: store.progressFor(target.item),
+                subtitleActions: WatchLySubtitleActions(
+                    save: { store.recordSubtitles($1, for: $0) },
+                    saveFile: { store.recordSubtitleFile($1, for: $0.key) },
+                    loadFile: { await cloudSync.subtitleFile(for: $0.key, in: store) }
+                )
             ) { recorded, progress, watchedSec, durationSec in
                 store.recordWatch(
                     recorded,

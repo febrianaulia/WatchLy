@@ -94,6 +94,11 @@ struct ContentView: View {
                             durationSeconds: durationSec
                         )
                     },
+                    subtitleActions: WatchLySubtitleActions(
+                        save: { store.recordSubtitles($1, for: $0) },
+                        saveFile: { store.recordSubtitleFile($1, for: $0.key) },
+                        loadFile: { await cloudSync.subtitleFile(for: $0.key, in: store) }
+                    ),
                     onClose: {
                         animate { activePlayback = nil }
                     }

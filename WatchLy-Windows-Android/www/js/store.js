@@ -3,7 +3,11 @@ import { isTV, keyOf } from './tmdb.js';
 const DATA_KEY = 'watchly.library.v1';
 const HISTORY_LIMIT = 20;
 
+const FILE_KEY = 'watchly.subtitles.';
+
 const empty = () => ({
+  // Titles whose subtitle file changed here and has not reached the account yet
+  pendingFiles: [],
   myList: [],
   continueWatching: [],
   likes: [],
@@ -78,21 +82,66 @@ export function recordWatch(target, { progress, watchedSeconds, durationSeconds 
     watchedSeconds: watchedSeconds ?? same?.watchedSeconds ?? null,
     durationSeconds: durationSeconds ?? same?.durationSeconds ?? null,
     lastWatched: Date.now(),
+    subtitles: previous?.subtitles ?? null,
   };
   data.continueWatching = [entry, ...data.continueWatching.filter((other) => keyOf(other.item) !== key)].slice(0, HISTORY_LIMIT);
   delete data.meta.progressRemoved[key];
   save();
 }
 
+/// What subtitles.js reported for this title, kept as text and passed back to it unchanged.
+export function recordSubtitles(item, subtitles) {
+  const entry = progressFor(item);
+  if (!entry) return;
+  Object.assign(entry, { subtitles, lastWatched: Date.now() });
+  save();
+}
+
+// Subtitle files added by hand
+
+export const fileFor = (key) => localStorage.getItem(FILE_KEY + key);
+export const pendingFiles = () => data.pendingFiles;
+
+export function setPending(key, isPending) {
+  data.pendingFiles = [...data.pendingFiles.filter((other) => other !== key), ...(isPending ? [key] : [])];
+  save(isPending);
+}
+
+/// Null removes the file, here and with the next sync from the account.
+export function recordSubtitleFile(key, file, isFromAccount = false) {
+  if (file === null) {
+    localStorage.removeItem(FILE_KEY + key);
+  } else {
+    try {
+      localStorage.setItem(FILE_KEY + key, file);
+    } catch {
+      // Storage is full. Files the account already has can be fetched again.
+      for (const name of Object.keys(localStorage)) {
+        if (name.startsWith(FILE_KEY) && !data.pendingFiles.includes(name.slice(FILE_KEY.length))) localStorage.removeItem(name);
+      }
+      localStorage.setItem(FILE_KEY + key, file);
+    }
+  }
+  if (!isFromAccount) setPending(key, true);
+}
+
+function forgetFile(entry) {
+  if (entry?.subtitles?.includes('"upload"')) recordSubtitleFile(keyOf(entry.item), null);
+}
+
 export function removeProgress(item) {
   const key = keyOf(item);
+  forgetFile(progressFor(item));
   data.continueWatching = data.continueWatching.filter((entry) => keyOf(entry.item) !== key);
   data.meta.progressRemoved[key] = Date.now();
   save();
 }
 
 export function clearProgress() {
-  for (const entry of data.continueWatching) data.meta.progressRemoved[keyOf(entry.item)] = Date.now();
+  for (const entry of data.continueWatching) {
+    data.meta.progressRemoved[keyOf(entry.item)] = Date.now();
+    forgetFile(entry);
+  }
   data.continueWatching = [];
   save();
 }
@@ -126,6 +175,8 @@ export function mergeProgress(rows, userId) {
   const remote = new Map(rows.map((row) => [row.media_key, row]));
   const local = new Map(data.continueWatching.map((entry) => [keyOf(entry.item), entry]));
   const removed = data.meta.progressRemoved;
+  // Versions from before subtitle files took a file row for a removed title. Sent back, it would erase the file.
+  for (const key of Object.keys(removed)) if (key.startsWith('subtitles:')) delete removed[key];
   const merged = [];
   const push = [];
 
@@ -141,8 +192,10 @@ export function mergeProgress(rows, userId) {
         removed[key] = remoteTime;
       } else if (row.item_json) {
         delete removed[key];
+        const { watchly_subtitles: subtitles = null, ...item } = row.item_json;
         merged.push({
-          item: row.item_json,
+          item,
+          subtitles,
           season: row.season,
           episode: row.episode,
           episodeTitle: row.episode_title,
@@ -165,10 +218,15 @@ export function mergeProgress(rows, userId) {
   return push;
 }
 
+// The subtitle settings travel inside item_json, so databases set up before they existed need no new column
+/// A subtitle file is a row of its own, so it is not sent again with every saved position. Marked as deleted and with the
+/// file in a text column, it is ignored by WatchLy versions from before this existed and needs no new table.
+export const fileRow = (userId, key) => ({ ...progressRow(userId, `subtitles:${key}`, null, Date.now()), episode_title: fileFor(key) });
+
 const progressRow = (userId, key, entry, removedAt) => ({
   user_id: userId,
   media_key: key,
-  item_json: entry?.item ?? null,
+  item_json: entry ? { ...entry.item, ...(entry.subtitles && { watchly_subtitles: entry.subtitles }) } : null,
   season: entry?.season ?? 1,
   episode: entry?.episode ?? 1,
   episode_title: entry?.episodeTitle ?? null,

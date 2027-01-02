@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 const argument = (name) => process.argv.find((value) => value.startsWith(`--watchly-${name}=`))?.split('=')[1] ?? null;
 
@@ -18,4 +18,6 @@ if (process.isMainFrame) {
     onActivity: (handler) => ipcRenderer.on('activity', () => handler()),
     onBack: (handler) => ipcRenderer.on('back', () => handler()),
   });
+} else if (location.hostname === 'vidfast.vc') {
+  webFrame.executeJavaScript(ipcRenderer.sendSync('subtitles-script'));
 }

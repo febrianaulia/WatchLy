@@ -69,6 +69,8 @@ export async function checkFlow(page, name) {
     'a genre fills a grid': seen.genre > 0,
     'the player opens and closes': seen.player.includes('/player/movie/') && seen.closed,
     'a film continues where it stopped': Number(seen.resumed.match(/startAt=(\d+)/)?.[1]) > 600,
+    'subtitle settings come back with the film': !seen.player.includes('#') && decodeURIComponent(seen.resumed).endsWith('#watchly={"timing":2.5,"upload":{"id":"7"}}'),
+    'an added subtitle file reaches the account and another device': seen.subtitleFile,
     'watched time is saved': /^\d+ of 60m$/.test(seen.watched),
     'Continue Watching can be cleared': seen.cleared,
     'Settings signs in and out': seen.account,

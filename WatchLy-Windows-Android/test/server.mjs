@@ -13,6 +13,8 @@ let mode = 'ok';
 
 const player = `<!doctype html><body style="margin:0;height:100vh;background:linear-gradient(135deg,#234,#412);color:#fff;font:600 24px sans-serif;display:grid;place-items:center">Test player<script>
 let t = Number(new URLSearchParams(location.search).get('startAt')) || 600;
+parent.postMessage({ watchlySubtitles: '{"timing":2.5,"upload":{"id":"7"}}' }, '*');
+if (!location.hash) parent.postMessage({ watchlySubtitleFile: '{"id":"7","data":"abc"}' }, '*');
 setInterval(() => parent.postMessage({ type: 'PLAYER_EVENT', data: { event: 'timeupdate', currentTime: ++t, duration: 3600 } }, '*'), 1000)</script>`;
 
 const byPath = new Map(Object.keys(catalog).map((key) => [key.split('?')[0], key]));
@@ -51,7 +53,11 @@ createServer(async (request, response) => {
   }
   if (url.pathname.startsWith('/rest/v1/')) {
     const table = url.pathname.split('/').at(-1);
-    if (request.method === 'GET') return send(200, tables[table]);
+    if (request.method === 'GET') {
+      const filter = url.searchParams.get('media_key') ?? '';
+      const isFile = (row) => row.media_key.startsWith('subtitles:');
+      return send(200, tables[table].filter((row) => (filter.startsWith('eq.') ? row.media_key === filter.slice(3) : !filter || !isFile(row))));
+    }
     for (const row of JSON.parse(body)) {
       const same = (other) => keys[table].every((key) => other[key] === row[key]);
       tables[table] = [...tables[table].filter((other) => !same(other)), row];

@@ -472,10 +472,12 @@ struct PlaybackTarget: Identifiable, Hashable {
 
     var id: String { "\(item.tmdbType)-\(item.id)-\(season)-\(episode)" }
 
-    func vidfastURL(host: String, startAt: Double? = nil) -> URL? {
+    func vidfastURL(host: String, startAt: Double? = nil, subtitles: String? = nil) -> URL? {
         // The app's own bar names the title, so VidFast hides its copy and moves its corner buttons below that bar
         var options = "title=false&serverPickerOffsetY=48&chromecastOffsetY=48"
         if let startAt { options += "&startAt=\(Int(startAt))" }
+        // Read by subtitles.js inside the page. The part after # never leaves the device.
+        if let subtitles = subtitles?.addingPercentEncoding(withAllowedCharacters: .alphanumerics) { options += "#watchly=\(subtitles)" }
         if item.isTV {
             return URL(string: "https://\(host)/tv/\(item.id)/\(season)/\(episode)?\(options)")
         }
@@ -516,6 +518,8 @@ struct WatchProgress: Identifiable, Codable, Hashable {
     var watchedSeconds: Double?
     var durationSeconds: Double?
     var lastWatched: Date
+    /// What subtitles.js reported for this title, passed back to it unchanged
+    var subtitles: String?
 
     var id: String { "\(item.tmdbType)-\(item.id)" }
 
@@ -650,7 +654,8 @@ final class WatchLyStore: ObservableObject {
             progress: computedProgress,
             watchedSeconds: watchedSeconds ?? (sameEpisode ? existing?.watchedSeconds : nil),
             durationSeconds: durationSeconds ?? (sameEpisode ? existing?.durationSeconds : nil),
-            lastWatched: Date()
+            lastWatched: Date(),
+            subtitles: existing?.subtitles
         )
         continueWatching.removeAll { $0.id == key }
         continueWatching.insert(entry, at: 0)
@@ -663,6 +668,51 @@ final class WatchLyStore: ObservableObject {
         onLocalChange?()
     }
 
+    func recordSubtitles(_ subtitles: String, for item: MediaItem) {
+        guard let index = continueWatching.firstIndex(where: { $0.id == item.key }) else { return }
+        continueWatching[index].subtitles = subtitles
+        continueWatching[index].lastWatched = Date()
+        saveHistory()
+        onLocalChange?()
+    }
+
+    // MARK: Subtitle files added by hand
+
+    /// Titles whose file changed here and has not reached the account yet
+    private(set) var pendingSubtitleFiles = Set(UserDefaults.standard.stringArray(forKey: "watchly.pendingSubtitleFiles.v1") ?? [])
+
+    // shortcut: files of titles that fall out of the 20 in Continue Watching stay on disk; clean them up if that ever adds up
+    private func subtitleFileURL(_ key: String) -> URL {
+        URL.applicationSupportDirectory.appending(path: "WatchLy/Subtitles/\(key).json")
+    }
+
+    func subtitleFile(for key: String) -> String? {
+        try? String(contentsOf: subtitleFileURL(key), encoding: .utf8)
+    }
+
+    /// Nil removes the file, here and with the next sync from the account.
+    func recordSubtitleFile(_ file: String?, for key: String, isFromAccount: Bool = false) {
+        let url = subtitleFileURL(key)
+        if let file {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? file.write(to: url, atomically: true, encoding: .utf8)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+        }
+        guard !isFromAccount else { return }
+        setPending(key, true)
+        onLocalChange?()
+    }
+
+    func setPending(_ key: String, _ isPending: Bool) {
+        if isPending { pendingSubtitleFiles.insert(key) } else { pendingSubtitleFiles.remove(key) }
+        UserDefaults.standard.set(Array(pendingSubtitleFiles), forKey: "watchly.pendingSubtitleFiles.v1")
+    }
+
+    private func forgetSubtitleFile(of entry: WatchProgress) {
+        if entry.subtitles?.contains("\"upload\"") == true { recordSubtitleFile(nil, for: entry.id) }
+    }
+
     func progressFor(_ item: MediaItem) -> WatchProgress? {
         let key = "\(item.tmdbType)-\(item.id)"
         return continueWatching.first { $0.id == key }
@@ -671,6 +721,7 @@ final class WatchLyStore: ObservableObject {
     func removeFromContinueWatching(_ entry: WatchProgress) {
         continueWatching.removeAll { $0.id == entry.id }
         syncMeta.progressRemovedAt[entry.id] = Date()
+        forgetSubtitleFile(of: entry)
         saveHistory()
         saveSyncMeta()
         onLocalChange?()
@@ -680,6 +731,7 @@ final class WatchLyStore: ObservableObject {
         let now = Date()
         for entry in continueWatching {
             syncMeta.progressRemovedAt[entry.id] = now
+            forgetSubtitleFile(of: entry)
         }
         continueWatching.removeAll()
         saveHistory()
@@ -702,6 +754,8 @@ final class WatchLyStore: ObservableObject {
 
     /// Merges remote Continue Watching rows by lastWatched timestamp and returns local rows newer than remote.
     fileprivate func mergeCloudProgress(_ remoteRows: [WatchLyCloudProgressRow], userId: String) -> [WatchLyCloudProgressRow] {
+        // Versions from before subtitle files took a file row for a removed title. Sent back, it would erase the file.
+        syncMeta.progressRemovedAt = syncMeta.progressRemovedAt.filter { !$0.key.hasPrefix("subtitles:") }
         var remoteByKey: [String: WatchLyCloudProgressRow] = [:]
         for row in remoteRows {
             remoteByKey[row.mediaKey] = row
@@ -731,18 +785,19 @@ final class WatchLyStore: ObservableObject {
             if let remote, remoteDate > localDate.addingTimeInterval(0.5) {
                 if remote.isDeleted {
                     syncMeta.progressRemovedAt[key] = remoteDate
-                } else if let item = remote.itemJson {
+                } else if let saved = remote.itemJson {
                     syncMeta.progressRemovedAt.removeValue(forKey: key)
                     mergedActive.append(
                         WatchProgress(
-                            item: item,
+                            item: saved.item,
                             season: remote.season,
                             episode: remote.episode,
                             episodeTitle: remote.episodeTitle,
                             progress: remote.progress,
                             watchedSeconds: remote.watchedSeconds,
                             durationSeconds: remote.durationSeconds,
-                            lastWatched: remoteDate
+                            lastWatched: remoteDate,
+                            subtitles: saved.subtitles
                         )
                     )
                 }
@@ -754,7 +809,7 @@ final class WatchLyStore: ObservableObject {
                             WatchLyCloudProgressRow(
                                 userId: userId,
                                 mediaKey: key,
-                                itemJson: localEntry.item,
+                                itemJson: WatchLyCloudProgressItem(item: localEntry.item, subtitles: localEntry.subtitles),
                                 season: localEntry.season,
                                 episode: localEntry.episode,
                                 episodeTitle: localEntry.episodeTitle,
@@ -1588,10 +1643,36 @@ private struct WatchLyCloudProfileRow: Codable {
     }
 }
 
+/// The subtitle settings travel inside item_json, so databases set up before they existed need no new column.
+fileprivate struct WatchLyCloudProgressItem: Codable {
+    let item: MediaItem
+    let subtitles: String?
+
+    enum CodingKeys: String, CodingKey {
+        case subtitles = "watchly_subtitles"
+    }
+
+    init(item: MediaItem, subtitles: String?) {
+        self.item = item
+        self.subtitles = subtitles
+    }
+
+    init(from decoder: Decoder) throws {
+        item = try MediaItem(from: decoder)
+        subtitles = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .subtitles)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try item.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(subtitles, forKey: .subtitles)
+    }
+}
+
 fileprivate struct WatchLyCloudProgressRow: Codable {
     let userId: String
     let mediaKey: String
-    let itemJson: MediaItem?
+    let itemJson: WatchLyCloudProgressItem?
     let season: Int
     let episode: Int
     let episodeTitle: String?
@@ -1615,6 +1696,26 @@ fileprivate struct WatchLyCloudProgressRow: Codable {
         case durationSeconds = "duration_seconds"
         case lastWatched = "last_watched"
         case isDeleted = "is_deleted"
+    }
+}
+
+fileprivate extension WatchLyCloudProgressRow {
+    /// A subtitle file is a row of its own, so it is not sent again with every saved position. Marked as deleted and
+    /// with the file in a text column, it is ignored by WatchLy versions from before this existed and needs no new table.
+    init(subtitleFile: String?, key: String, userId: String) {
+        self.init(
+            userId: userId,
+            mediaKey: "subtitles:\(key)",
+            itemJson: nil,
+            season: 1,
+            episode: 1,
+            episodeTitle: subtitleFile,
+            progress: 0,
+            watchedSeconds: nil,
+            durationSeconds: nil,
+            lastWatched: WatchLyCloudDate.format(Date()),
+            isDeleted: true
+        )
     }
 }
 
@@ -1834,6 +1935,30 @@ final class WatchLyCloudSyncService: ObservableObject {
         }
     }
 
+    /// The file added by hand for this title: from this device, or from the account if the settings name a newer one.
+    func subtitleFile(for key: String, in store: WatchLyStore) async -> String? {
+        struct Mark: Decodable {
+            struct Upload: Decodable { let id: String }
+            let id: String?
+            let upload: Upload?
+        }
+        func mark(_ text: String?) -> Mark? { text.flatMap { try? JSONDecoder().decode(Mark.self, from: Data($0.utf8)) } }
+
+        let wanted = mark(store.continueWatching.first { $0.id == key }?.subtitles)?.upload?.id
+        let local = store.subtitleFile(for: key)
+        if local != nil, mark(local)?.id == wanted { return local }
+        guard let active = await validSession(), let baseURL = cleanedBaseURL,
+              let rows: [WatchLyCloudProgressRow] = try? await fetchRows(
+                table: "watchly_progress",
+                query: "user_id=eq.\(active.userId)&media_key=eq.subtitles:\(key)&select=*",
+                baseURL: baseURL,
+                accessToken: active.accessToken
+              ),
+              let file = rows.first?.episodeTitle else { return nil }
+        store.recordSubtitleFile(file, for: key, isFromAccount: true)
+        return file
+    }
+
     func syncAll(tmdb: TMDBService, store: WatchLyStore) async {
         guard isSignedIn, isConfigured, !isSyncing else { return }
         guard let baseURL = cleanedBaseURL else { return }
@@ -1875,7 +2000,7 @@ final class WatchLyCloudSyncService: ObservableObject {
             // 2. Sync Continue Watching
             let remoteProgress: [WatchLyCloudProgressRow] = try await fetchRows(
                 table: "watchly_progress",
-                query: "user_id=eq.\(active.userId)&select=user_id,media_key,item_json,season,episode,episode_title,progress,watched_seconds,duration_seconds,last_watched,is_deleted",
+                query: "user_id=eq.\(active.userId)&select=user_id,media_key,item_json,season,episode,episode_title,progress,watched_seconds,duration_seconds,last_watched,is_deleted&media_key=not.like.subtitles:*",
                 baseURL: baseURL,
                 accessToken: active.accessToken
             )
@@ -1888,6 +2013,19 @@ final class WatchLyCloudSyncService: ObservableObject {
                     baseURL: baseURL,
                     accessToken: active.accessToken
                 )
+            }
+
+            // Subtitle files added by hand
+            for key in store.pendingSubtitleFiles {
+                let file = store.subtitleFile(for: key)
+                try await upsertRows(
+                    [WatchLyCloudProgressRow(subtitleFile: file, key: key, userId: active.userId)],
+                    table: "watchly_progress",
+                    onConflict: "user_id,media_key",
+                    baseURL: baseURL,
+                    accessToken: active.accessToken
+                )
+                if store.subtitleFile(for: key) == file { store.setPending(key, false) }
             }
 
             // 3. Sync My List & Likes

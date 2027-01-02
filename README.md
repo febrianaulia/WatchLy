@@ -104,6 +104,7 @@ Browse the TMDB catalog, keep your place across devices, and press Play.
 **Watch**
 - Continue Watching remembers the title, the episode, and how far you got.
 - The player is full screen, hides its controls after a few seconds, and offers the next episode. On phones it turns to landscape by itself.
+- Subtitle settings are kept for each title: the language, the release picked from OpenSubtitles, a file you added yourself, the timing, and the look. With an account they follow you to your other devices.
 - On Mac, iPad, and iPhone a film starts loading while its title window is open, so Play responds sooner. This can use over 200 MB even if you do not watch, so it only happens on Wi-Fi or a cable, never on mobile data, a hotspot, or Low Data Mode.
 - If a stream does not load, WatchLy says so and offers a reload or another server.
 
